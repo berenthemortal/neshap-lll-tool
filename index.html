@@ -1,0 +1,3600 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, user-scalable=yes, viewport-fit=cover">
+  <title>NESHAP LLL Monitoring</title>
+  
+  <!-- iOS Meta Tags -->
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="NESHAP LLL">
+  
+  <!-- Android Meta Tags -->
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="theme-color" content="#1e3c72">
+  
+  <!-- Prevents automatic phone number detection -->
+  <meta name="format-detection" content="telephone=no">
+  
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { 
+      font-family: Arial, sans-serif; 
+      background: #f0f2f5;
+      -webkit-tap-highlight-color: rgba(0,0,0,0.1);
+      -webkit-touch-callout: none;
+      -webkit-text-size-adjust: 100%;
+    }
+    .container { max-width: 1200px; margin: 0 auto; padding: 20px; }
+    .header { background: #1e3c72; color: white; padding: 20px; margin-bottom: 20px; }
+    .card { background: white; padding: 20px; border-radius: 8px; margin-bottom: 20px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); }
+    .btn { padding: 10px 20px; border: none; border-radius: 4px; cursor: pointer; font-size: 14px; margin-right: 5px; }
+    .btn-primary { background: #1e3c72; color: white; }
+    .btn-secondary { background: #6c757d; color: white; }
+    .btn-success { background: #28a745; color: white; }
+    .btn-danger { background: #dc3545; color: white; }
+    .btn-warning { background: #ffc107; color: #000; }
+    .btn-small { padding: 6px 12px; font-size: 12px; }
+    .btn:hover { opacity: 0.9; }
+    input, select, textarea { width: 100%; padding: 8px; margin: 5px 0; border: 1px solid #ddd; border-radius: 4px; }
+    .form-group { margin-bottom: 15px; }
+    label { display: block; font-weight: bold; margin-bottom: 5px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 15px; }
+    .source-list { display: flex; flex-direction: column; gap: 10px; }
+    .source-item { padding: 15px; background: #f8f9fa; border-radius: 4px; display: flex; justify-content: space-between; align-items: center; }
+    .source-card { padding: 15px; background: #f8f9fa; border-radius: 8px; border: 2px solid #e0e0e0; }
+    .source-card:hover { border-color: #1e3c72; }
+    .tabs { display: flex; gap: 10px; margin-bottom: 20px; }
+    .tab { padding: 10px 20px; background: #e9ecef; border: none; cursor: pointer; border-radius: 4px; }
+    .tab.active { background: #1e3c72; color: white; }
+    .radio-group { display: flex; gap: 20px; margin: 10px 0; }
+    .radio-label { display: flex; align-items: center; gap: 8px; padding: 10px; border: 2px solid #ddd; border-radius: 4px; cursor: pointer; }
+    .radio-label.selected { border-color: #1e3c72; background: #e3f2fd; }
+    .readings-grid { display: grid; grid-template-columns: repeat(10, 1fr); gap: 5px; max-height: 400px; overflow-y: auto; padding: 10px; background: #f8f9fa; }
+    .reading-cell { text-align: center; }
+    .reading-cell small { display: block; font-size: 11px; color: #666; margin-bottom: 2px; }
+    .reading-cell input { width: 50px; padding: 5px; text-align: center; }
+    .alert { padding: 15px; border-radius: 4px; margin: 15px 0; }
+    .alert-warning { background: #fff3cd; border-left: 4px solid #ffc107; }
+    .alert-success { background: #d4edda; border-left: 4px solid #28a745; }
+    .alert-danger { background: #f8d7da; border-left: 4px solid #dc3545; }
+    .alert-info { background: #d1ecf1; border-left: 4px solid #0c5460; color: #0c5460; }
+    .hidden { display: none !important; }
+    .stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 15px; margin-bottom: 20px; }
+    .stat-card { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; padding: 20px; border-radius: 8px; text-align: center; cursor: pointer; transition: transform 0.2s; }
+    .stat-card:hover { transform: translateY(-4px); }
+    .stat-card:nth-child(2) { background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%); }
+    .stat-card:nth-child(3) { background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%); }
+    .stat-card:nth-child(4) { background: linear-gradient(135deg, #43e97b 0%, #38f9d7 100%); }
+    .stat-card:nth-child(5) { background: linear-gradient(135deg, #fa709a 0%, #fee140 100%); }
+    .stat-value { font-size: 36px; font-weight: bold; margin-bottom: 5px; }
+    .stat-label { font-size: 14px; opacity: 0.9; }
+    .recent-forms { margin-top: 20px; }
+    
+    /* Tile grid for dashboard compliance status */
+    .compliance-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+      gap: 15px;
+      margin-top: 20px;
+    }
+    
+    .compliance-tile {
+      background: white;
+      border-radius: 8px;
+      padding: 15px;
+      box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+      cursor: pointer;
+      transition: all 0.2s;
+      border-left: 4px solid #ccc;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    
+    .compliance-tile:hover {
+      box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+      transform: translateY(-2px);
+    }
+    
+    .compliance-tile-header {
+      font-weight: bold;
+      font-size: 15px;
+      color: #1e3c72;
+      line-height: 1.3;
+    }
+    
+    .compliance-tile-body {
+      font-size: 13px;
+      color: #666;
+      line-height: 1.5;
+    }
+    
+    .compliance-tile-badges {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+      margin-top: auto;
+    }
+    .form-item { padding: 12px; background: #f8f9fa; border-radius: 4px; margin-bottom: 8px; display: flex; justify-content: space-between; align-items: center; border-left: 4px solid #28a745; cursor: pointer; }
+    .form-item:hover { background: #e9ecef; }
+    .form-item.exceedance { border-left-color: #dc3545; }
+    .form-item.draft { border-left-color: #ffc107; }
+    .form-item-info { flex: 1; }
+    .form-item-source { font-weight: 600; color: #1a1a1a; }
+    .form-item-date { font-size: 12px; color: #666; margin-top: 4px; }
+    .badge { padding: 4px 8px; border-radius: 4px; font-size: 12px; font-weight: 600; display: inline-block; }
+    .badge-success { background: #d4edda; color: #155724; }
+    .badge-danger { background: #f8d7da; color: #721c24; }
+    .badge-warning { background: #fff3cd; color: #856404; }
+    .badge-certified { background: #cfe2ff; color: #084298; margin-left: 8px; }
+    .badge-archived { background: #e2e3e5; color: #383d41; margin-left: 8px; }
+    .badge-frequency { background: #e3f2fd; color: #1565c0; }
+    input:disabled, textarea:disabled, select:disabled { background: #e9ecef; cursor: not-allowed; }
+    #map { height: 500px; width: 100%; border-radius: 8px; }
+    .source-photo { max-width: 200px; max-height: 200px; border-radius: 8px; margin-top: 10px; }
+    .photo-upload { margin-top: 10px; }
+    .info-box { background: #f8f9fa; padding: 15px; border-radius: 8px; border-left: 4px solid #1e3c72; margin-bottom: 15px; }
+    .info-box strong { color: #1e3c72; }
+    .source-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+    .modal-overlay { position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.5); display: flex; align-items: center; justify-content: center; z-index: 1000; }
+    .modal-content { background: white; padding: 30px; border-radius: 12px; max-width: 500px; width: 90%; }
+    .modal-buttons { display: flex; gap: 10px; justify-content: flex-end; margin-top: 20px; }
+
+    /* Login Screen */
+    .login-container { min-height: 100vh; display: flex; align-items: center; justify-content: center; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); }
+    .login-card { background: white; padding: 40px; border-radius: 12px; box-shadow: 0 10px 40px rgba(0,0,0,0.2); max-width: 400px; width: 90%; }
+    .login-card h1 { color: #1e3c72; margin-bottom: 10px; font-size: 28px; }
+    .login-card p { color: #666; margin-bottom: 30px; }
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+    .loading-spinner { text-align: center; padding: 20px; color: #666; }
+
+    /* Mobile Responsive Styles */
+    @media (max-width: 768px) {
+      /* Make everything touch-friendly */
+      body { font-size: 16px; }
+      
+      /* Header adjustments */
+      .header { 
+        flex-direction: column !important; 
+        align-items: flex-start !important; 
+        padding: 15px;
+      }
+      .header > div { width: 100%; }
+      .header > div:last-child { 
+        margin-top: 15px; 
+        display: flex; 
+        flex-direction: column;
+        gap: 10px;
+      }
+      .header h1 { font-size: 20px; margin-bottom: 5px; }
+      .header p { font-size: 13px; }
+      
+      /* Tabs - horizontal scroll on mobile */
+      .tabs { 
+        overflow-x: auto; 
+        white-space: nowrap;
+        -webkit-overflow-scrolling: touch;
+        scrollbar-width: none; /* Firefox */
+      }
+      .tabs::-webkit-scrollbar { display: none; } /* Chrome/Safari */
+      .tab { 
+        padding: 12px 16px; 
+        font-size: 14px;
+        min-width: 100px;
+      }
+      
+      /* Container padding */
+      .container { padding: 10px; }
+      .card { padding: 15px; }
+      
+      /* Stats grid - 2 columns on mobile */
+      .stats-grid { 
+        grid-template-columns: repeat(2, 1fr);
+        gap: 10px;
+      }
+      .stat-card { padding: 15px; }
+      
+      /* Compliance tile grid - single column on mobile */
+      .compliance-grid {
+        grid-template-columns: 1fr;
+        gap: 12px;
+      }
+      .compliance-tile {
+        padding: 12px;
+      }
+      .compliance-tile-header { font-size: 14px; }
+      .compliance-tile-body { font-size: 12px; }
+      .stat-value { font-size: 28px; }
+      .stat-label { font-size: 12px; }
+      
+      /* Form items */
+      .form-item { 
+        flex-direction: column; 
+        align-items: flex-start !important;
+        padding: 15px;
+      }
+      .form-item-info { margin-bottom: 10px; width: 100%; }
+      .form-item > div:last-child { 
+        width: 100%;
+        display: flex;
+        gap: 5px;
+        flex-wrap: wrap;
+      }
+      
+      /* Source cards */
+      .source-card { 
+        flex-direction: column;
+        padding: 15px;
+      }
+      .source-card > div { 
+        width: 100% !important; 
+        margin-bottom: 10px;
+      }
+      .source-actions { 
+        flex-wrap: wrap;
+        gap: 8px;
+        margin-top: 10px;
+      }
+      
+      /* Buttons - make them bigger and touch-friendly */
+      .btn { 
+        padding: 12px 20px;
+        font-size: 15px;
+        min-height: 44px; /* iOS recommended touch target */
+      }
+      .btn-small { 
+        padding: 10px 16px;
+        font-size: 14px;
+        min-height: 44px;
+      }
+      
+      /* Grid layouts - single column on mobile */
+      .grid { 
+        grid-template-columns: 1fr !important;
+        gap: 15px;
+      }
+      
+      /* Form groups */
+      .form-group label { font-size: 15px; }
+      .form-group input,
+      .form-group select,
+      .form-group textarea {
+        font-size: 16px; /* Prevents iOS zoom on focus */
+        padding: 12px;
+      }
+      
+      /* Radio groups */
+      .radio-group { 
+        flex-direction: column;
+        gap: 10px;
+      }
+      .radio-label {
+        padding: 15px;
+        font-size: 16px;
+      }
+      
+      /* Map */
+      #map { height: 300px; }
+      
+      /* Source photo */
+      .source-photo { max-width: 100%; height: auto; }
+      
+      /* Info boxes */
+      .info-box { 
+        padding: 12px;
+        font-size: 14px;
+        line-height: 1.6;
+      }
+      
+      /* Badges */
+      .badge { 
+        font-size: 11px;
+        padding: 5px 10px;
+      }
+      
+      /* Method 9 grid - make it scrollable */
+      .method9-grid {
+        overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
+      }
+      
+      /* Modal adjustments */
+      .modal-content { 
+        padding: 20px;
+        max-width: 95%;
+        max-height: 90vh;
+        overflow-y: auto;
+      }
+      
+      /* Alert messages */
+      .alert { 
+        padding: 12px;
+        font-size: 14px;
+      }
+      
+      /* Login card */
+      .login-card { 
+        padding: 25px;
+        width: 95%;
+      }
+      .login-card h1 { font-size: 24px; }
+      
+      /* Language toggle button */
+      #langToggleText { font-size: 13px; }
+      
+      /* Ensure touch targets are at least 44x44px */
+      input[type="checkbox"],
+      input[type="radio"] {
+        min-width: 24px;
+        min-height: 24px;
+      }
+    }
+    
+    /* Very small phones */
+    @media (max-width: 400px) {
+      .header h1 { font-size: 18px; }
+      .stats-grid { grid-template-columns: 1fr; }
+      .btn { padding: 10px 16px; font-size: 14px; }
+      .card h2 { font-size: 20px; }
+      .stat-value { font-size: 24px; }
+    }
+    
+    /* Tablet landscape */
+    @media (min-width: 769px) and (max-width: 1024px) {
+      .stats-grid { grid-template-columns: repeat(2, 1fr); }
+      .grid { grid-template-columns: repeat(2, 1fr); }
+      .compliance-grid { grid-template-columns: repeat(2, 1fr); }
+    }
+    
+    /* Large screens - 3 columns */
+    @media (min-width: 1025px) and (max-width: 1400px) {
+      .compliance-grid { grid-template-columns: repeat(3, 1fr); }
+    }
+    
+    /* Extra large screens - 4 columns */
+    @media (min-width: 1401px) {
+      .compliance-grid { grid-template-columns: repeat(4, 1fr); }
+    }
+    
+    /* iOS safe area support */
+    @supports (padding-top: env(safe-area-inset-top)) {
+      body {
+        padding-top: env(safe-area-inset-top);
+        padding-bottom: env(safe-area-inset-bottom);
+      }
+      .header {
+        padding-top: max(20px, env(safe-area-inset-top));
+      }
+    }
+  </style>
+</head>
+<body>
+  <!-- Login Screen -->
+  <div id="loginScreen" class="login-container">
+    <div class="login-card">
+      <h1>NESHAP Subpart LLL</h1>
+      <p>Opacity Monitoring Tool</p>
+      
+      <div id="loginForm">
+        <div class="form-group">
+          <label>Email</label>
+          <input type="email" id="loginEmail" placeholder="your@email.com">
+        </div>
+        <div class="form-group">
+          <label>Password</label>
+          <input type="password" id="loginPassword" placeholder="••••••••">
+        </div>
+        <button class="btn btn-primary" onclick="signIn()" style="width: 100%; margin-top: 10px;">Sign In</button>
+        <p style="text-align: center; margin: 20px 0; color: #999;">or</p>
+        <button class="btn btn-secondary" onclick="showSignUp()" style="width: 100%;">Create Account</button>
+      </div>
+
+      <div id="signupForm" class="hidden">
+        <div class="form-group">
+          <label>Email</label>
+          <input type="email" id="signupEmail" placeholder="your@email.com">
+        </div>
+        <div class="form-group">
+          <label>Password (min 6 characters)</label>
+          <input type="password" id="signupPassword" placeholder="••••••••">
+        </div>
+        <div class="form-group">
+          <label>Confirm Password</label>
+          <input type="password" id="signupPasswordConfirm" placeholder="••••••••">
+        </div>
+        <button class="btn btn-primary" onclick="signUp()" style="width: 100%; margin-top: 10px;">Create Account</button>
+        <button class="btn btn-secondary" onclick="showSignIn()" style="width: 100%; margin-top: 10px;">Back to Sign In</button>
+      </div>
+
+      <div id="authMessage" class="alert hidden" style="margin-top: 20px;"></div>
+    </div>
+  </div>
+
+  <!-- Main App -->
+  <div id="mainApp" class="hidden">
+    <div class="header" style="display: flex; justify-content: space-between; align-items: center;">
+      <div>
+        <h1 data-i18n="app.title">NESHAP Subpart LLL - Opacity Monitoring Tool</h1>
+        <p>40 CFR 63.1350(f)</p>
+      </div>
+      <div style="text-align: right;">
+        <div id="userEmail" style="font-size: 14px; margin-bottom: 10px;"></div>
+        <button class="btn btn-small btn-warning" onclick="toggleLanguage()" style="margin-right: 10px;">
+          <span id="langToggleText">🇪🇸 Español</span>
+        </button>
+        <button class="btn btn-small btn-secondary" onclick="signOut()" data-i18n="auth.signOut">Sign Out</button>
+      </div>
+    </div>
+
+    <div class="container">
+    <div class="tabs">
+      <button class="tab active" onclick="showTab('dashboard')" data-i18n="nav.dashboard">Dashboard</button>
+      <button class="tab" onclick="showTab('sources')" data-i18n="nav.sources">Sources</button>
+      <button class="tab" onclick="showTab('map')" data-i18n="nav.map">Map</button>
+      <button class="tab" onclick="showTab('allForms')" data-i18n="nav.allForms">All Forms</button>
+      <button class="tab" onclick="showTab('export')" data-i18n="nav.export">Export PDF</button>
+      <button class="tab" onclick="showTab('monitoringPlan')" data-i18n="nav.monitoringPlan">LLL Monitoring Plan</button>
+    </div>
+
+    <div id="dashboardTab" class="card">
+      <h2 data-i18n="nav.dashboard">Dashboard</h2>
+      <div class="stats-grid">
+        <div class="stat-card" onclick="showTab('sources')">
+          <div class="stat-value" id="statSources">0</div>
+          <div class="stat-label" data-i18n="dashboard.affectedSources">Affected Sources</div>
+        </div>
+        <div class="stat-card" onclick="showActiveFormsTab()">
+          <div class="stat-value" id="statActiveForms">0</div>
+          <div class="stat-label" data-i18n="dashboard.activeForms">Active Forms (Draft)</div>
+        </div>
+        <div class="stat-card" onclick="showCertifiedFormsTab()">
+          <div class="stat-value" id="statCertified">0</div>
+          <div class="stat-label" data-i18n="dashboard.certifiedForms">Certified Forms</div>
+        </div>
+        <div class="stat-card" onclick="showArchivedFormsTab()">
+          <div class="stat-value" id="statArchived">0</div>
+          <div class="stat-label" data-i18n="dashboard.archivedForms">Archived Forms</div>
+        </div>
+      </div>
+
+      <div class="recent-forms">
+        <h3 data-i18n="dashboard.complianceStatus">Source Compliance Status</h3>
+        <p style="color: #666; margin-bottom: 15px;">Time-based compliance tracking for all sources</p>
+        <div id="complianceStatusList"></div>
+      </div>
+    </div>
+
+    <div id="sourcesTab" class="card hidden">
+      <h2 data-i18n="nav.sources">Affected Sources</h2>
+      <button class="btn btn-primary" onclick="showAddSource()" data-i18n="sources.addSource">+ Add Source</button>
+      <div id="sourcesList" class="source-list" style="margin-top: 20px;"></div>
+    </div>
+
+    <div id="mapTab" class="card hidden">
+      <h2 data-i18n="nav.map">Source Locations Map</h2>
+      <p style="margin-bottom: 15px; color: #666;">Click on markers to view source details. Click "Set Location" on any source to add it to the map.</p>
+      <div id="map"></div>
+    </div>
+
+    <div id="activeFormsTab" class="card hidden">
+      <h2>Active Forms (Draft - Not Certified)</h2>
+      <p style="color: #666; margin-bottom: 15px;">Forms that have been started but not yet certified. Click to continue editing.</p>
+      <div id="activeFormsList"></div>
+    </div>
+
+    <div id="certifiedFormsTab" class="card hidden">
+      <h2>Certified Forms (Current)</h2>
+      <p style="color: #666; margin-bottom: 15px;">Latest certified form for each source. Click to view details.</p>
+      <div id="certifiedFormsList"></div>
+    </div>
+
+    <div id="archivedFormsTab" class="card hidden">
+      <h2>Archived Forms</h2>
+      <p style="color: #666; margin-bottom: 15px;">Previous certified forms that have been replaced by newer observations.</p>
+      <div id="archivedFormsList"></div>
+    </div>
+
+    <div id="allFormsTab" class="card hidden">
+      <h2>All Observation Forms</h2>
+      <div id="formsList"></div>
+    </div>
+
+    <!-- Export PDF Tab -->
+    <div id="exportTab" class="card hidden">
+      <h2 data-i18n="nav.export">Export PDF</h2>
+      <p style="color: #666; margin-bottom: 20px;">Select sources and date range to export certified observation forms to PDF.</p>
+      
+      <div class="form-group">
+        <label><strong>Select Sources:</strong></label>
+        <div style="max-height: 300px; overflow-y: auto; border: 1px solid #ddd; border-radius: 4px; padding: 10px;">
+          <label style="display: block; margin-bottom: 10px;">
+            <input type="checkbox" id="selectAllSources" onchange="toggleAllSources(this.checked)" style="margin-right: 8px;">
+            <strong>Select All Sources</strong>
+          </label>
+          <hr style="margin: 10px 0;">
+          <div id="exportSourcesList"></div>
+        </div>
+      </div>
+      
+      <div class="grid" style="margin-top: 20px;">
+        <div class="form-group">
+          <label>Start Date:</label>
+          <input type="date" id="exportStartDate">
+        </div>
+        <div class="form-group">
+          <label>End Date:</label>
+          <input type="date" id="exportEndDate">
+        </div>
+      </div>
+      
+      <div style="margin-top: 20px; display: flex; gap: 10px;">
+        <button class="btn btn-primary" onclick="generatePDF()">
+          📄 Generate PDF Report
+        </button>
+        <button class="btn btn-secondary" onclick="showTab('dashboard')">
+          Cancel
+        </button>
+      </div>
+      
+      <div id="exportStatus" style="margin-top: 20px;"></div>
+    </div>
+
+    <!-- Monitoring Plan Tab -->
+    <div id="monitoringPlanTab" class="card hidden">
+      <h2 data-i18n="nav.monitoringPlan">NESHAP Subpart LLL Monitoring Plan</h2>
+      
+      <p style="color: #666; margin-bottom: 30px;">Upload and maintain your facility's LLL Monitoring Plan document (PDF format).</p>
+      
+      <!-- Current Plan Display -->
+      <div id="currentPlanSection" style="margin-bottom: 30px;">
+        <h3 style="color: #1e3c72;">Current Monitoring Plan</h3>
+        <div id="currentPlanDisplay"></div>
+      </div>
+      
+      <!-- Upload New/Revised Plan -->
+      <div style="border: 2px dashed #1e3c72; border-radius: 8px; padding: 30px; background: #f8f9fa; text-align: center;">
+        <h3 style="color: #1e3c72; margin-top: 0;">Upload Monitoring Plan</h3>
+        <p style="color: #666; margin-bottom: 20px;">Select a PDF file to upload as your monitoring plan</p>
+        
+        <input type="file" id="monitoringPlanFile" accept=".pdf" style="display: none;" onchange="handleMonitoringPlanUpload(event)">
+        <label for="monitoringPlanFile" class="btn btn-primary" style="cursor: pointer; display: inline-block;">
+          📄 Choose PDF File
+        </label>
+        
+        <div id="uploadStatus" style="margin-top: 20px;"></div>
+        
+        <p style="margin-top: 20px; font-size: 13px; color: #666;">
+          <strong>Note:</strong> Uploading a new plan will archive the previous version. 
+          All revisions are maintained in the system with timestamps.
+        </p>
+      </div>
+      
+      <!-- Plan History -->
+      <div id="planHistorySection" style="margin-top: 40px;">
+        <h3 style="color: #1e3c72;">Plan History</h3>
+        <div id="planHistoryList"></div>
+      </div>
+    </div>
+
+    <div id="sourceViewModal" class="card hidden">
+      <div id="sourceViewContent"></div>
+    </div>
+
+    <div id="addSourceModal" class="card hidden">
+      <h2 id="sourceModalTitle">Add New Source</h2>
+      <div class="form-group">
+        <label>Source Name *</label>
+        <input type="text" id="sourceName" placeholder="e.g., Main Kiln">
+      </div>
+      <div class="grid">
+        <div class="form-group">
+          <label>Emission Point ID *</label>
+          <input type="text" id="emissionPointId" placeholder="EP-001">
+        </div>
+        <div class="form-group">
+          <label>Emission Unit *</label>
+          <input type="text" id="emissionUnit">
+        </div>
+      </div>
+      <div class="form-group">
+        <label>Source Type *</label>
+        <select id="sourceType" onchange="updateMillCheckbox()">
+          <option>Raw Material Storage Bin</option>
+          <option>Clinker Storage Bin</option>
+          <option>Finished Product Storage Bin</option>
+          <option>Conveying System Transfer Point</option>
+          <option>Bagging System</option>
+          <option>Bulk Loading System</option>
+          <option>Bulk Unloading System</option>
+          <option>Raw Mill</option>
+          <option>Finish Mill</option>
+          <option>Raw Material Dryer</option>
+        </select>
+      </div>
+      <div id="millCheckbox" class="form-group hidden">
+        <label>
+          <input type="checkbox" id="isMillSweep" onchange="updateMonitoringFrequency()">
+          Mill Sweep or Air Separator PM Control Device
+        </label>
+      </div>
+      <div class="form-group">
+        <label>Monitoring Frequency *</label>
+        <select id="monitoringFrequency">
+          <option value="Daily">Daily</option>
+          <option value="Monthly">Monthly</option>
+          <option value="Semi-Annually">Semi-Annually</option>
+          <option value="Annually">Annually</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label>Location (Optional)</label>
+        <div class="grid">
+          <input type="number" id="latitude" placeholder="Latitude" step="any">
+          <input type="number" id="longitude" placeholder="Longitude" step="any">
+        </div>
+        <small style="color: #666;">Enter coordinates or set location on the map</small>
+      </div>
+      <div class="form-group">
+        <label>Source Photo (Optional)</label>
+        <input type="file" id="photoUpload" accept="image/*" onchange="handlePhotoUpload(event)">
+        <div id="photoPreview"></div>
+      </div>
+      <div style="display: flex; gap: 10px; margin-top: 20px;">
+        <button class="btn btn-secondary" onclick="cancelAddSource()">Cancel</button>
+        <button class="btn btn-primary" onclick="saveSource()">Save Source</button>
+      </div>
+    </div>
+
+    <div id="observationForm" class="card hidden">
+      <h2>Observation Form</h2>
+      <div id="formContent"></div>
+    </div>
+  </div>
+
+  <!-- Discard Confirmation Modal -->
+  <div id="discardModal" class="modal-overlay hidden">
+    <div class="modal-content" onclick="event.stopPropagation()">
+      <h3>Discard Draft Form?</h3>
+      <p style="margin: 15px 0;">Are you sure you want to discard this draft form? This action cannot be undone.</p>
+      <div class="modal-buttons">
+        <button class="btn btn-secondary" onclick="closeDiscardModal()">Cancel</button>
+        <button class="btn btn-danger" onclick="confirmDiscard()">Discard Form</button>
+      </div>
+    </div>
+  </div>
+
+    </div>
+  </div>
+
+  <script>
+    // ============================================
+    // NESHAP Subpart LLL - Supabase Production Version
+    // Cloud-based opacity monitoring with authentication
+    // Database: https://zfoiynnejuamxmpxwksk.supabase.co
+    // ============================================
+
+    // ============================================
+    // SUPABASE CONFIGURATION
+    // ============================================
+    const SUPABASE_URL = 'https://zfoiynnejuamxmpxwksk.supabase.co';
+    const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inpmb2l5bm5lanVhbXhtcHh3a3NrIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjcyMTQ4NjUsImV4cCI6MjA4Mjc5MDg2NX0.-W0nATNZd0aN70DvE7ZlI1LD9OjCuPViDsvPDMMtcPY';
+    
+    // Wait for Supabase library to load, then initialize
+    let supabaseClient;
+    
+    if (typeof window.supabase !== 'undefined') {
+      supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+    } else {
+      console.error('Supabase library not loaded');
+      alert('Error: Supabase library failed to load. Please check your internet connection.');
+    }
+    
+    let currentUser = null;
+    let currentLanguage = 'en'; // 'en' or 'es'
+    
+    // Translation Dictionary
+    const translations = {
+      en: {
+        app: {
+          title: 'NESHAP Subpart LLL - Opacity Monitoring Tool'
+        },
+        nav: {
+          dashboard: 'Dashboard',
+          sources: 'Sources',
+          map: 'Map',
+          allForms: 'All Forms',
+          export: 'Export PDF',
+          monitoringPlan: 'LLL Monitoring Plan'
+        },
+        auth: {
+          signOut: 'Sign Out',
+          signIn: 'Sign In',
+          email: 'Email',
+          password: 'Password',
+          createAccount: 'Create Account'
+        },
+        dashboard: {
+          affectedSources: 'Affected Sources',
+          activeForms: 'Active Forms (Draft)',
+          certifiedForms: 'Certified Forms',
+          archivedForms: 'Archived Forms',
+          complianceStatus: 'Source Compliance Status',
+          frequency: 'Frequency',
+          lastObservation: 'Last Observation',
+          nextDue: 'Next Due',
+          current: 'Current',
+          overdue: 'overdue',
+          daysLeft: 'days left',
+          tomorrow: 'Tomorrow',
+          today: 'Today',
+          noExceedance: 'No Exceedance',
+          exceedance: 'VE Exceedance'
+        },
+        sources: {
+          addSource: 'Add Source',
+          activeSources: 'Active Sources',
+          inactiveSources: 'Inactive Sources',
+          inactive: 'Inactive',
+          view: 'View',
+          edit: 'Edit',
+          newForm: 'New Form',
+          markInactive: 'Mark Inactive',
+          markActive: 'Mark Active',
+          editSource: 'Edit Source',
+          newObservation: 'New Observation',
+          backToSources: 'Back to Sources',
+          inactiveMessage: 'This source is inactive. It is excluded from compliance tracking and you cannot create new observations.',
+          clickMarkActive: 'Click "Mark Active" above to reactivate this source.',
+          emissionPointId: 'Emission Point ID',
+          emissionUnit: 'Emission Unit',
+          sourceType: 'Source Type',
+          monitoringFrequency: 'Monitoring Frequency',
+          millSweepDevice: 'Mill Sweep or Air Separator PM Control Device',
+          location: 'Location',
+          noPhotoUploaded: 'No photo uploaded',
+          observationForms: 'Observation Forms',
+          noCertifiedForms: 'No certified forms for this source yet',
+          notSet: 'Not set'
+        },
+        forms: {
+          date: 'Date',
+          time: 'Time',
+          startTime: 'Start Time',
+          observerName: 'Observer Name',
+          observerTitle: 'Observer Title',
+          observerInfo: 'Observer Information',
+          certify: 'Certify Form',
+          back: 'Back',
+          discard: 'Discard Draft',
+          compliant: 'Compliant',
+          didNotOperate: 'Did not operate this',
+          didNotOperateNote: 'Source did not operate during this monitoring period.',
+          day: 'day',
+          month: 'month',
+          year: 'year',
+          period: 'period',
+          semiAnnual: 'semi-annual period',
+          meteorological: 'Meteorological Conditions',
+          visibleEmissions: 'Visible emissions during',
+          method22: 'Method 22',
+          method9: 'Method 9',
+          opacityReadings: 'Opacity Readings',
+          correctiveActions: 'Corrective Actions',
+          correctiveActionsInitiated: 'Corrective actions initiated?',
+          comments: 'Comments',
+          certified: 'Certified',
+          archived: 'Archived',
+          observer: 'Observer',
+          minObservation: 'minute observation',
+          average: 'Avg'
+        },
+        common: {
+          yes: 'Yes',
+          no: 'No',
+          cancel: 'Cancel',
+          save: 'Save',
+          delete: 'Delete'
+        }
+      },
+      es: {
+        app: {
+          title: 'NESHAP Subparte LLL - Herramienta de Monitoreo de Opacidad'
+        },
+        nav: {
+          dashboard: 'Tablero',
+          sources: 'Fuentes',
+          map: 'Mapa',
+          allForms: 'Todos los Formularios',
+          export: 'Exportar PDF',
+          monitoringPlan: 'Plan de Monitoreo LLL'
+        },
+        auth: {
+          signOut: 'Cerrar Sesión',
+          signIn: 'Iniciar Sesión',
+          email: 'Correo Electrónico',
+          password: 'Contraseña',
+          createAccount: 'Crear Cuenta'
+        },
+        dashboard: {
+          affectedSources: 'Fuentes Afectadas',
+          activeForms: 'Formularios Activos (Borrador)',
+          certifiedForms: 'Formularios Certificados',
+          archivedForms: 'Formularios Archivados',
+          complianceStatus: 'Estado de Cumplimiento de Fuentes',
+          frequency: 'Frecuencia',
+          lastObservation: 'Última Observación',
+          nextDue: 'Próximo Vencimiento',
+          current: 'Actual',
+          overdue: 'vencido',
+          daysLeft: 'días restantes',
+          tomorrow: 'Mañana',
+          today: 'Hoy',
+          noExceedance: 'Sin Exceso',
+          exceedance: 'Exceso de VE'
+        },
+        sources: {
+          addSource: 'Agregar Fuente',
+          activeSources: 'Fuentes Activas',
+          inactiveSources: 'Fuentes Inactivas',
+          inactive: 'Inactiva',
+          view: 'Ver',
+          edit: 'Editar',
+          newForm: 'Nuevo Formulario',
+          markInactive: 'Marcar Inactiva',
+          markActive: 'Marcar Activa',
+          editSource: 'Editar Fuente',
+          newObservation: 'Nueva Observación',
+          backToSources: 'Volver a Fuentes',
+          inactiveMessage: 'Esta fuente está inactiva. Está excluida del seguimiento de cumplimiento y no puede crear nuevas observaciones.',
+          clickMarkActive: 'Haga clic en "Marcar Activa" arriba para reactivar esta fuente.',
+          emissionPointId: 'ID del Punto de Emisión',
+          emissionUnit: 'Unidad de Emisión',
+          sourceType: 'Tipo de Fuente',
+          monitoringFrequency: 'Frecuencia de Monitoreo',
+          millSweepDevice: 'Dispositivo de Control de PM Mill Sweep o Separador de Aire',
+          location: 'Ubicación',
+          noPhotoUploaded: 'No se cargó ninguna foto',
+          observationForms: 'Formularios de Observación',
+          noCertifiedForms: 'Aún no hay formularios certificados para esta fuente',
+          notSet: 'No establecido'
+        },
+        forms: {
+          date: 'Fecha',
+          time: 'Hora',
+          startTime: 'Hora de Inicio',
+          observerName: 'Nombre del Observador',
+          observerTitle: 'Título del Observador',
+          observerInfo: 'Información del Observador',
+          certify: 'Certificar Formulario',
+          back: 'Atrás',
+          discard: 'Descartar Borrador',
+          compliant: 'Cumple',
+          didNotOperate: 'No operó este',
+          didNotOperateNote: 'La fuente no operó durante este período de monitoreo.',
+          day: 'día',
+          month: 'mes',
+          year: 'año',
+          period: 'período',
+          semiAnnual: 'período semestral',
+          meteorological: 'Condiciones Meteorológicas',
+          visibleEmissions: 'Emisiones visibles durante',
+          method22: 'Método 22',
+          method9: 'Método 9',
+          opacityReadings: 'Lecturas de Opacidad',
+          correctiveActions: 'Acciones Correctivas',
+          correctiveActionsInitiated: '¿Se iniciaron acciones correctivas?',
+          comments: 'Comentarios',
+          certified: 'Certificado',
+          archived: 'Archivado',
+          observer: 'Observador',
+          minObservation: 'observación de minutos',
+          average: 'Promedio'
+        },
+        common: {
+          yes: 'Sí',
+          no: 'No',
+          cancel: 'Cancelar',
+          save: 'Guardar',
+          delete: 'Eliminar'
+        }
+      }
+    };
+    
+    function toggleLanguage() {
+      currentLanguage = currentLanguage === 'en' ? 'es' : 'en';
+      updateLanguage();
+      
+      // Update toggle button text
+      document.getElementById('langToggleText').textContent = 
+        currentLanguage === 'en' ? '🇪🇸 Español' : '🇺🇸 English';
+      
+      // Re-render current view to apply translations
+      renderDashboard();
+      if (document.getElementById('sourcesTab').classList.contains('hidden') === false) {
+        renderSources();
+      }
+    }
+    
+    function updateLanguage() {
+      // Update all elements with data-i18n attribute
+      document.querySelectorAll('[data-i18n]').forEach(element => {
+        const key = element.getAttribute('data-i18n');
+        const keys = key.split('.');
+        let translation = translations[currentLanguage];
+        
+        for (const k of keys) {
+          if (translation && translation[k]) {
+            translation = translation[k];
+          } else {
+            return; // Key not found, skip
+          }
+        }
+        
+        element.textContent = translation;
+      });
+    }
+    
+    function t(key) {
+      // Helper function to get translation
+      const keys = key.split('.');
+      let translation = translations[currentLanguage];
+      
+      for (const k of keys) {
+        if (translation && translation[k]) {
+          translation = translation[k];
+        } else {
+          return key; // Return key if translation not found
+        }
+      }
+      
+      return translation;
+    }
+    
+    function translateComplianceMessage(message) {
+      if (message === 'Current') return t('dashboard.current');
+      if (message.includes('overdue')) {
+        const num = message.match(/\d+/);
+        return num ? `${num[0]} ${currentLanguage === 'es' ? 'días' : 'days'} ${t('dashboard.overdue')}` : message;
+      }
+      if (message.includes('month') && message.includes('overdue')) {
+        const num = message.match(/\d+/);
+        return num ? `${num[0]} ${currentLanguage === 'es' ? 'meses' : 'months'} ${t('dashboard.overdue')}` : message;
+      }
+      if (message.includes('year') && message.includes('overdue')) {
+        const num = message.match(/\d+/);
+        return num ? `${num[0]} ${currentLanguage === 'es' ? 'años' : 'years'} ${t('dashboard.overdue')}` : message;
+      }
+      return message;
+    }
+    
+    function translateNextDue(message) {
+      if (message === 'Today') return t('dashboard.today');
+      if (message === 'Tomorrow') return t('dashboard.tomorrow');
+      if (message === 'Hoy') return 'Hoy';
+      if (message === 'Mañana') return 'Mañana';
+      if (message.includes('days left') || message.includes('días restantes')) {
+        const num = message.match(/\d+/);
+        return num ? `${num[0]} ${t('dashboard.daysLeft')}` : message;
+      }
+      return message;
+    }
+
+    let sources = [];
+    let forms = [];
+    let currentForm = null;
+    let viewOnly = false;
+    let editingSourceId = null;
+    let map = null;
+    let markers = [];
+    let currentPhotoBase64 = null;
+    let formToDiscard = null;
+
+
+    // ============================================
+    // AUTHENTICATION FUNCTIONS
+    // ============================================
+    async function checkAuth() {
+      const { data: { session } } = await supabaseClient.auth.getSession();
+      if (session) {
+        currentUser = session.user;
+        showMainApp();
+      } else {
+        showLoginScreen();
+      }
+    }
+
+    function showLoginScreen() {
+      document.getElementById('loginScreen').classList.remove('hidden');
+      document.getElementById('mainApp').classList.add('hidden');
+    }
+
+    function showMainApp() {
+      document.getElementById('loginScreen').classList.add('hidden');
+      document.getElementById('mainApp').classList.remove('hidden');
+      document.getElementById('userEmail').textContent = currentUser.email;
+      loadAllData();
+    }
+
+    function showSignUp() {
+      document.getElementById('loginForm').classList.add('hidden');
+      document.getElementById('signupForm').classList.remove('hidden');
+      document.getElementById('authMessage').classList.add('hidden');
+    }
+
+    function showSignIn() {
+      document.getElementById('signupForm').classList.add('hidden');
+      document.getElementById('loginForm').classList.remove('hidden');
+      document.getElementById('authMessage').classList.add('hidden');
+    }
+
+    async function signIn() {
+      const email = document.getElementById('loginEmail').value;
+      const password = document.getElementById('loginPassword').value;
+      
+      if (!email || !password) {
+        showAuthMessage('Please enter email and password', 'danger');
+        return;
+      }
+
+      const { data, error } = await supabaseClient.auth.signInWithPassword({ email, password });
+      
+      if (error) {
+        showAuthMessage(error.message, 'danger');
+      } else {
+        currentUser = data.user;
+        showMainApp();
+      }
+    }
+
+    async function signUp() {
+      const email = document.getElementById('signupEmail').value;
+      const password = document.getElementById('signupPassword').value;
+      const confirmPassword = document.getElementById('signupPasswordConfirm').value;
+      
+      if (!email || !password || !confirmPassword) {
+        showAuthMessage('Please fill all fields', 'danger');
+        return;
+      }
+
+      if (password !== confirmPassword) {
+        showAuthMessage('Passwords do not match', 'danger');
+        return;
+      }
+
+      if (password.length < 6) {
+        showAuthMessage('Password must be at least 6 characters', 'danger');
+        return;
+      }
+
+      const { data, error } = await supabaseClient.auth.signUp({ email, password });
+      
+      if (error) {
+        showAuthMessage(error.message, 'danger');
+      } else {
+        showAuthMessage('Account created! Please check your email to confirm your account.', 'success');
+        setTimeout(showSignIn, 3000);
+      }
+    }
+
+    async function signOut() {
+      await supabaseClient.auth.signOut();
+      currentUser = null;
+      sources = [];
+      forms = [];
+      showLoginScreen();
+    }
+
+    function showAuthMessage(message, type) {
+      const msgEl = document.getElementById('authMessage');
+      msgEl.textContent = message;
+      msgEl.className = `alert alert-${type}`;
+      msgEl.classList.remove('hidden');
+    }
+
+
+    // ============================================
+    // DATA LOADING FUNCTIONS
+    // ============================================
+    async function loadAllData() {
+      try {
+        await Promise.all([loadSources(), loadForms()]);
+        renderDashboard();
+      } catch (error) {
+        console.error('Error loading data:', error);
+        alert('Error loading data: ' + error.message);
+      }
+    }
+
+    async function loadSources() {
+      const { data, error } = await supabaseClient
+        .from('sources')
+        .select('*')
+        .order('name');
+      
+      if (error) {
+        console.error('Error loading sources:', error);
+        throw error;
+      }
+      
+      // Convert snake_case from database to camelCase for JS
+      sources = (data || []).map(s => ({
+        id: s.id,
+        name: s.name,
+        emissionPointId: s.emission_point_id,
+        emissionUnit: s.emission_unit,
+        sourceType: s.source_type,
+        isMillSweep: s.is_mill_sweep,
+        monitoringFrequency: s.monitoring_frequency,
+        latitude: s.latitude,
+        longitude: s.longitude,
+        photo: s.photo,
+        inactive: s.inactive || false
+      }));
+    }
+
+    async function loadForms() {
+      const { data, error } = await supabaseClient
+        .from('forms')
+        .select('*')
+        .order('date', { ascending: false });
+      
+      if (error) {
+        console.error('Error loading forms:', error);
+        throw error;
+      }
+      
+      // Convert snake_case to camelCase
+      forms = (data || []).map(f => ({
+        id: f.id,
+        sourceId: f.source_id,
+        formType: f.form_type,
+        date: f.date,
+        startTime: f.start_time,
+        method22Visible: f.method22_visible,
+        meteorological: f.meteorological,
+        initialMethod22Visible: f.initial_method22_visible,
+        initialMeteorologicalConditions: f.initial_meteorological_conditions,
+        followUpRequired: f.follow_up_required,
+        followUpDate: f.follow_up_date,
+        followUpTime: f.follow_up_time,
+        followUpMethod22Visible: f.follow_up_method22_visible,
+        followUpMeteorologicalConditions: f.follow_up_meteorological_conditions,
+        method9Required: f.method9_required,
+        method9StartTime: f.method9_start_time,
+        method9Readings: f.method9_readings || Array(120).fill(0),
+        correctiveActions: f.corrective_actions,
+        correctiveComments: f.corrective_comments,
+        observerName: f.observer_name,
+        observerTitle: f.observer_title,
+        certified: f.certified,
+        certifiedDate: f.certified_date,
+        archived: f.archived,
+        didNotOperate: f.did_not_operate || false
+      }));
+    }
+
+    function showTab(tab) {
+      // Clear current form when navigating
+      currentForm = null;
+      viewOnly = false;
+      
+      document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+      if (event && event.target) event.target.classList.add('active');
+      
+      hideAllTabs();
+      document.getElementById(tab + 'Tab').classList.remove('hidden');
+      
+      if (tab === 'dashboard') renderDashboard();
+      if (tab === 'sources') renderSources();
+      if (tab === 'allForms') renderAllForms();
+      if (tab === 'map') initMap();
+      if (tab === 'export') renderExportTab();
+      if (tab === 'monitoringPlan') loadMonitoringPlans();
+    }
+
+    function hideAllTabs() {
+      document.getElementById('dashboardTab').classList.add('hidden');
+      document.getElementById('sourcesTab').classList.add('hidden');
+      document.getElementById('mapTab').classList.add('hidden');
+      document.getElementById('activeFormsTab').classList.add('hidden');
+      document.getElementById('certifiedFormsTab').classList.add('hidden');
+      document.getElementById('archivedFormsTab').classList.add('hidden');
+      document.getElementById('allFormsTab').classList.add('hidden');
+      document.getElementById('exportTab').classList.add('hidden');
+      document.getElementById('monitoringPlanTab').classList.add('hidden');
+      document.getElementById('addSourceModal').classList.add('hidden');
+      document.getElementById('sourceViewModal').classList.add('hidden');
+      document.getElementById('observationForm').classList.add('hidden');
+    }
+
+    function showActiveFormsTab() {
+      currentForm = null;
+      viewOnly = false;
+      hideAllTabs();
+      document.getElementById('activeFormsTab').classList.remove('hidden');
+      renderActiveForms();
+    }
+
+    function showCertifiedFormsTab() {
+      currentForm = null;
+      viewOnly = false;
+      hideAllTabs();
+      document.getElementById('certifiedFormsTab').classList.remove('hidden');
+      renderCertifiedForms();
+    }
+
+    function showArchivedFormsTab() {
+      currentForm = null;
+      viewOnly = false;
+      hideAllTabs();
+      document.getElementById('archivedFormsTab').classList.remove('hidden');
+      renderArchivedForms();
+    }
+
+    function showDiscardModal() {
+      if (!currentForm) {
+        alert('No form to discard');
+        return;
+      }
+      formToDiscard = currentForm.id;
+      document.getElementById('discardModal').classList.remove('hidden');
+    }
+
+    function closeDiscardModal() {
+      formToDiscard = null;
+      document.getElementById('discardModal').classList.add('hidden');
+    }
+
+    async function confirmDiscard() {
+      if (!formToDiscard) {
+        alert('No form selected to discard');
+        closeDiscardModal();
+        return;
+      }
+      
+      try {
+        // Delete from Supabase
+        const { error } = await supabaseClient
+          .from('forms')
+          .delete()
+          .eq('id', formToDiscard);
+        
+        if (error) throw error;
+        
+        // Remove from local array
+        const formIndex = forms.findIndex(f => f.id === formToDiscard);
+        if (formIndex >= 0) {
+          forms.splice(formIndex, 1);
+        }
+        
+        console.log(`Discarded form ${formToDiscard}`);
+      } catch (error) {
+        console.error('Error discarding form:', error);
+        alert('Error discarding form: ' + error.message);
+      }
+      
+      closeDiscardModal();
+      currentForm = null;
+      viewOnly = false;
+      
+      // Return to dashboard
+      hideAllTabs();
+      document.getElementById('dashboardTab').classList.remove('hidden');
+      renderDashboard();
+    }
+
+    function initMap() {
+      if (!map) {
+        map = L.map('map').setView([39.8283, -98.5795], 4);
+        
+        // Satellite imagery from Esri
+        L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+          maxZoom: 19,
+          attribution: 'Tiles &copy; Esri &mdash; Source: Esri, i-cubed, USDA, USGS, AEX, GeoEye, Getmapping, Aerogrid, IGN, IGP, UPR-EGP, and the GIS User Community'
+        }).addTo(map);
+        
+        // Add labels overlay
+        L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}', {
+          maxZoom: 19,
+          attribution: ''
+        }).addTo(map);
+      }
+      
+      setTimeout(() => map.invalidateSize(), 100);
+      updateMapMarkers();
+    }
+
+    function updateMapMarkers() {
+      if (!map) return;
+      
+      markers.forEach(m => map.removeLayer(m));
+      markers = [];
+      
+      sources.forEach(source => {
+        if (source.latitude && source.longitude) {
+          const compliance = getComplianceStatus(source);
+          
+          // Define marker colors based on compliance status
+          let markerColor;
+          if (compliance.status === 'COMPLIANT') {
+            markerColor = '#28a745'; // Green
+          } else if (compliance.status === 'OVERDUE') {
+            markerColor = '#dc3545'; // Red
+          } else {
+            markerColor = '#ffc107'; // Yellow
+          }
+          
+          // Create custom icon with color
+          const customIcon = L.divIcon({
+            className: 'custom-marker',
+            html: `<div style="
+              background-color: ${markerColor};
+              width: 25px;
+              height: 25px;
+              border-radius: 50% 50% 50% 0;
+              border: 3px solid white;
+              transform: rotate(-45deg);
+              box-shadow: 0 3px 6px rgba(0,0,0,0.3);
+            ">
+              <div style="
+                width: 10px;
+                height: 10px;
+                background: white;
+                border-radius: 50%;
+                position: absolute;
+                top: 50%;
+                left: 50%;
+                transform: translate(-50%, -50%);
+              "></div>
+            </div>`,
+            iconSize: [25, 25],
+            iconAnchor: [12, 25],
+            popupAnchor: [0, -25]
+          });
+          
+          const statusText = compliance.status === 'COMPLIANT' ? 
+            `<span style="color: #28a745;">✓ Current</span>` :
+            compliance.status === 'OVERDUE' ?
+            `<span style="color: #dc3545;">⚠ ${compliance.message}</span>` :
+            `<span style="color: #ffc107;">⚠ No data</span>`;
+          
+          const marker = L.marker([source.latitude, source.longitude], { icon: customIcon })
+            .addTo(map)
+            .bindPopup(`
+              <strong>${source.name}</strong><br>
+              ${source.emissionPointId}<br>
+              ${source.sourceType}<br>
+              <strong>Frequency:</strong> ${source.monitoringFrequency || 'Not set'}<br>
+              <strong>Status:</strong> ${statusText}<br>
+              <button class="btn btn-small btn-primary" onclick="viewSource('${source.id}')">View Details</button>
+            `);
+          markers.push(marker);
+        }
+      });
+      
+      if (markers.length > 0) {
+        const group = new L.featureGroup(markers);
+        map.fitBounds(group.getBounds().pad(0.1));
+      }
+    }
+
+    function handlePhotoUpload(event) {
+      const file = event.target.files[0];
+      if (file) {
+        const reader = new FileReader();
+        reader.onload = function(e) {
+          currentPhotoBase64 = e.target.result;
+          document.getElementById('photoPreview').innerHTML = 
+            `<img src="${currentPhotoBase64}" class="source-photo"><br>
+             <button class="btn btn-small btn-danger" onclick="removePhoto()">Remove Photo</button>`;
+        };
+        reader.readAsDataURL(file);
+      }
+    }
+
+    function removePhoto() {
+      currentPhotoBase64 = null;
+      document.getElementById('photoUpload').value = '';
+      document.getElementById('photoPreview').innerHTML = '';
+    }
+
+    function updateMillCheckbox() {
+      const type = document.getElementById('sourceType').value;
+      const isM = type === 'Raw Mill' || type === 'Finish Mill';
+      document.getElementById('millCheckbox').classList.toggle('hidden', !isM);
+      updateMonitoringFrequency();
+    }
+
+    function updateMonitoringFrequency() {
+      const isMillSweep = document.getElementById('isMillSweep').checked;
+      const freqSelect = document.getElementById('monitoringFrequency');
+      
+      if (isMillSweep) {
+        freqSelect.value = 'Daily';
+        freqSelect.disabled = true;
+      } else {
+        freqSelect.disabled = false;
+      }
+    }
+
+    function getComplianceStatus(source) {
+      const certifiedForms = forms.filter(f => f.sourceId === source.id && f.certified && !f.archived)
+        .sort((a, b) => new Date(b.date) - new Date(a.date));
+      
+      if (certifiedForms.length === 0) {
+        return {
+          status: 'NO_DATA',
+          lastObservation: null,
+          daysOverdue: null,
+          message: 'No certified observations',
+          hasExceedance: false,
+          nextDue: null,
+          nextDueMessage: 'Observation required'
+        };
+      }
+      
+      const lastForm = certifiedForms[0];
+      const lastDate = new Date(lastForm.date);
+      const today = new Date();
+      
+      // Check for exceedance in the most recent observation
+      let hasExceedance = false;
+      
+      // Skip exceedance check if source did not operate
+      if (!lastForm.didNotOperate) {
+        if (lastForm.formType === 'millSweep') {
+          // Mill sweep form: check if visible emissions persisted through all tests
+          console.log(`[${source.name}] Mill Sweep Form - method9Required:`, lastForm.method9Required);
+          if (lastForm.method9Required) {
+            const avg = calculateFormAverage(lastForm);
+            console.log(`[${source.name}] Method 9 Average:`, avg);
+            hasExceedance = avg !== null && avg > 10;
+            console.log(`[${source.name}] Has Exceedance:`, hasExceedance);
+          }
+        } else {
+          // Standard form: check Method 22 and Method 9 if applicable
+          if (lastForm.method22Visible === true) {
+            const avg = calculateFormAverage(lastForm);
+            hasExceedance = avg !== null && avg > 10;
+          }
+        }
+      }
+      
+      // Calendar-based compliance checking
+      let isCompliant = false;
+      let message = '';
+      
+      // Check if there's a "did not operate" form in the current period
+      let hasDidNotOperateInPeriod = false;
+      
+      switch (source.monitoringFrequency) {
+        case 'Daily':
+          // Must have observation from today or yesterday
+          const daysSince = Math.floor((today - lastDate) / (1000 * 60 * 60 * 24));
+          
+          // Check for "did not operate" today or yesterday
+          hasDidNotOperateInPeriod = certifiedForms.some(f => {
+            const fDays = Math.floor((today - new Date(f.date)) / (1000 * 60 * 60 * 24));
+            return fDays <= 1 && f.didNotOperate;
+          });
+          
+          isCompliant = daysSince <= 1 || hasDidNotOperateInPeriod;
+          message = isCompliant ? 'Current' : `${daysSince} day${daysSince > 1 ? 's' : ''} overdue`;
+          break;
+          
+        case 'Monthly':
+          // Must have observation in current calendar month
+          const lastMonth = lastDate.getMonth();
+          const lastYear = lastDate.getFullYear();
+          const currentMonth = today.getMonth();
+          const currentYear = today.getFullYear();
+          
+          // Check for "did not operate" in current month
+          hasDidNotOperateInPeriod = certifiedForms.some(f => {
+            const fDate = new Date(f.date);
+            return fDate.getMonth() === currentMonth && fDate.getFullYear() === currentYear && f.didNotOperate;
+          });
+          
+          isCompliant = (lastYear === currentYear && lastMonth === currentMonth) || hasDidNotOperateInPeriod;
+          
+          if (!isCompliant) {
+            const monthsOverdue = (currentYear - lastYear) * 12 + (currentMonth - lastMonth);
+            message = `${monthsOverdue} month${monthsOverdue > 1 ? 's' : ''} overdue`;
+          } else {
+            message = 'Current';
+          }
+          break;
+          
+        case 'Semi-Annually':
+          // Must have observation in current 6-month period
+          // Period 1: Jan 1 - June 30 (months 0-5)
+          // Period 2: July 1 - Dec 31 (months 6-11)
+          const lastPeriod = lastDate.getMonth() < 6 ? 1 : 2;
+          const lastPeriodYear = lastDate.getFullYear();
+          const currentPeriod = today.getMonth() < 6 ? 1 : 2;
+          const currentPeriodYear = today.getFullYear();
+          
+          // Check for "did not operate" in current period
+          hasDidNotOperateInPeriod = certifiedForms.some(f => {
+            const fDate = new Date(f.date);
+            const fPeriod = fDate.getMonth() < 6 ? 1 : 2;
+            return fDate.getFullYear() === currentPeriodYear && fPeriod === currentPeriod && f.didNotOperate;
+          });
+          
+          isCompliant = (lastPeriodYear === currentPeriodYear && lastPeriod === currentPeriod) || hasDidNotOperateInPeriod;
+          
+          if (!isCompliant) {
+            const periodsOverdue = (currentPeriodYear - lastPeriodYear) * 2 + (currentPeriod - lastPeriod);
+            const periodName = currentPeriod === 1 ? 'Jan-Jun' : 'Jul-Dec';
+            message = `Overdue (need obs in ${periodName} ${currentPeriodYear})`;
+          } else {
+            message = 'Current';
+          }
+          break;
+          
+        case 'Annually':
+          // Must have observation in current calendar year
+          // Check for "did not operate" in current year
+          hasDidNotOperateInPeriod = certifiedForms.some(f => {
+            const fDate = new Date(f.date);
+            return fDate.getFullYear() === today.getFullYear() && f.didNotOperate;
+          });
+          
+          isCompliant = lastDate.getFullYear() === today.getFullYear() || hasDidNotOperateInPeriod;
+          
+          if (!isCompliant) {
+            const yearsOverdue = today.getFullYear() - lastDate.getFullYear();
+            message = `${yearsOverdue} year${yearsOverdue > 1 ? 's' : ''} overdue`;
+          } else {
+            message = 'Current';
+          }
+          break;
+          
+        default:
+          // Fallback to monthly
+          hasDidNotOperateInPeriod = certifiedForms.some(f => {
+            const fDate = new Date(f.date);
+            return fDate.getMonth() === today.getMonth() && fDate.getFullYear() === today.getFullYear() && f.didNotOperate;
+          });
+          
+          isCompliant = (lastDate.getFullYear() === today.getFullYear() && 
+                        lastDate.getMonth() === today.getMonth()) || hasDidNotOperateInPeriod;
+          message = isCompliant ? 'Current' : 'Overdue';
+      }
+      
+      // Calculate next due date based on frequency
+      let nextDue = null;
+      let nextDueMessage = '';
+      
+      switch (source.monitoringFrequency) {
+        case 'Daily':
+          nextDue = new Date(today);
+          nextDue.setDate(today.getDate() + 1);
+          nextDueMessage = 'Tomorrow';
+          break;
+        case 'Monthly':
+          // End of current month
+          nextDue = new Date(today.getFullYear(), today.getMonth() + 1, 0);
+          const daysLeft = Math.ceil((nextDue - today) / (1000 * 60 * 60 * 24));
+          nextDueMessage = daysLeft === 0 ? 'Today' : `${daysLeft} day${daysLeft > 1 ? 's' : ''} left`;
+          break;
+        case 'Semi-Annually':
+          // End of current period
+          const currentPeriod = today.getMonth() < 6 ? 1 : 2;
+          nextDue = currentPeriod === 1 ? 
+            new Date(today.getFullYear(), 5, 30) : // June 30
+            new Date(today.getFullYear(), 11, 31); // Dec 31
+          const daysLeftSA = Math.ceil((nextDue - today) / (1000 * 60 * 60 * 24));
+          nextDueMessage = daysLeftSA === 0 ? 'Today' : `${daysLeftSA} day${daysLeftSA > 1 ? 's' : ''} left`;
+          break;
+        case 'Annually':
+          // End of year
+          nextDue = new Date(today.getFullYear(), 11, 31);
+          const daysLeftAnnual = Math.ceil((nextDue - today) / (1000 * 60 * 60 * 24));
+          nextDueMessage = daysLeftAnnual === 0 ? 'Today' : `${daysLeftAnnual} day${daysLeftAnnual > 1 ? 's' : ''} left`;
+          break;
+      }
+      
+      return {
+        status: isCompliant ? 'COMPLIANT' : 'OVERDUE',
+        lastObservation: lastForm.date,
+        daysOverdue: isCompliant ? 0 : 1,
+        message: message,
+        hasExceedance: hasExceedance,
+        nextDue: nextDue,
+        nextDueMessage: nextDueMessage
+      };
+    }
+
+    function archiveOldForms() {
+      sources.forEach(source => {
+        const sourceForms = forms
+          .filter(f => f.sourceId === source.id && f.certified)
+          .sort((a, b) => new Date(b.certifiedDate) - new Date(a.certifiedDate));
+        
+        if (sourceForms.length > 1) {
+          for (let i = 1; i < sourceForms.length; i++) {
+            sourceForms[i].archived = true;
+          }
+        }
+      });
+      localStorage.setItem('neshap-forms', JSON.stringify(forms));
+    }
+
+    function renderDashboard() {
+      archiveOldForms();
+      
+      const activeForms = forms.filter(f => !f.certified);
+      const certifiedForms = forms.filter(f => f.certified && !f.archived);
+      const archivedForms = forms.filter(f => f.archived);
+      
+      // Count only active (not inactive) sources
+      const activeSources = sources.filter(s => !s.inactive);
+      
+      document.getElementById('statSources').textContent = activeSources.length;
+      document.getElementById('statActiveForms').textContent = activeForms.length;
+      document.getElementById('statCertified').textContent = certifiedForms.length;
+      document.getElementById('statArchived').textContent = archivedForms.length;
+
+      // Render Source Compliance Status (only active sources)
+      const statusList = document.getElementById('complianceStatusList');
+      
+      if (activeSources.length === 0) {
+        statusList.innerHTML = '<p style="color: #666; padding: 20px 0;">No active sources. Add sources or activate existing inactive sources.</p>';
+        return;
+      }
+
+      // Sort sources: Mill sweep/air sep first, then alphabetically
+      const sortedSources = [...activeSources].sort((a, b) => {
+        // Mill sweep sources first
+        if (a.isMillSweep && !b.isMillSweep) return -1;
+        if (!a.isMillSweep && b.isMillSweep) return 1;
+        // Then by name
+        return a.name.localeCompare(b.name);
+      });
+
+      statusList.innerHTML = '<div class="compliance-grid">' + sortedSources.map(source => {
+        const compliance = getComplianceStatus(source);
+        const statusColor = compliance.status === 'COMPLIANT' ? '#28a745' : 
+                           compliance.status === 'OVERDUE' ? '#dc3545' : '#ffc107';
+        const bgColor = compliance.status === 'COMPLIANT' ? '#d4edda' : 
+                        compliance.status === 'OVERDUE' ? '#f8d7da' : '#fff3cd';
+        
+        return `
+          <div class="compliance-tile" style="border-left-color: ${statusColor};" onclick="viewSource('${source.id}')">
+            <div class="compliance-tile-header">
+              ${source.name} (${source.emissionPointId})
+              ${source.isMillSweep ? '<br><span class="badge" style="background: #1565c0; color: white; margin-top: 5px;">Mill Sweep/Air Sep</span>' : ''}
+            </div>
+            
+            <div class="compliance-tile-body">
+              <div><strong>${t('dashboard.frequency')}:</strong> ${source.monitoringFrequency || 'Not set'}</div>
+              <div><strong>${t('dashboard.lastObservation')}:</strong> ${compliance.lastObservation ? formatDate(compliance.lastObservation) : 'None'}</div>
+              ${compliance.nextDueMessage && compliance.status !== 'OVERDUE' ? `<div><strong>${t('dashboard.nextDue')}:</strong> <span style="color: ${compliance.nextDueMessage.includes('Today') || compliance.nextDueMessage.includes('Tomorrow') || compliance.nextDueMessage.includes('Hoy') || compliance.nextDueMessage.includes('Mañana') ? '#dc3545' : '#1565c0'};">${translateNextDue(compliance.nextDueMessage)}</span></div>` : ''}
+            </div>
+            
+            <div class="compliance-tile-badges">
+              <span class="badge" style="background: ${bgColor}; color: ${statusColor};">
+                ${translateComplianceMessage(compliance.message)}
+              </span>
+              ${compliance.nextDueMessage && compliance.status !== 'OVERDUE' ? `<span class="badge" style="background: ${compliance.nextDueMessage.includes('Today') || compliance.nextDueMessage.includes('Tomorrow') || compliance.nextDueMessage.includes('Hoy') || compliance.nextDueMessage.includes('Mañana') ? '#fff3cd' : '#e3f2fd'}; color: ${compliance.nextDueMessage.includes('Today') || compliance.nextDueMessage.includes('Tomorrow') || compliance.nextDueMessage.includes('Hoy') || compliance.nextDueMessage.includes('Mañana') ? '#856404' : '#1565c0'};">${translateNextDue(compliance.nextDueMessage)}</span>` : ''}
+              ${compliance.hasExceedance ? `<span class="badge badge-danger">${t('dashboard.exceedance')}</span>` : ''}
+              ${compliance.lastObservation && !compliance.hasExceedance ? `<span class="badge badge-success">${t('dashboard.noExceedance')}</span>` : ''}
+            </div>
+          </div>
+        `;
+      }).join('') + '</div>';
+    }
+
+    function renderActiveForms() {
+      const list = document.getElementById('activeFormsList');
+      const activeForms = forms.filter(f => !f.certified);
+      
+      if (activeForms.length === 0) {
+        list.innerHTML = '<p style="color: #666; padding: 20px 0;">No active (draft) forms</p>';
+        return;
+      }
+
+      list.innerHTML = activeForms.map(f => {
+        const source = sources.find(s => s.id === f.sourceId);
+        return `
+          <div class="form-item draft" onclick="openForm('${f.id}', true)">
+            <div class="form-item-info">
+              <div class="form-item-source">${source ? source.name : 'Unknown'}</div>
+              <div class="form-item-date">${formatDate(f.date)} ${t('forms.time')} ${f.startTime || t('sources.notSet')}</div>
+            </div>
+            <div>
+              <span class="badge badge-warning">${currentLanguage === 'es' ? 'Borrador - Clic para Editar' : 'Draft - Click to Edit'}</span>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderCertifiedForms() {
+      const list = document.getElementById('certifiedFormsList');
+      const certifiedForms = forms.filter(f => f.certified && !f.archived);
+      
+      if (certifiedForms.length === 0) {
+        list.innerHTML = '<p style="color: #666; padding: 20px 0;">No certified forms yet</p>';
+        return;
+      }
+
+      list.innerHTML = certifiedForms.map(f => {
+        const source = sources.find(s => s.id === f.sourceId);
+        const avg = calculateFormAverage(f);
+        
+        // Proper exceedance check for both form types
+        let isCompliant = true;
+        if (f.didNotOperate) {
+          isCompliant = true; // Did not operate = compliant
+        } else if (f.formType === 'millSweep') {
+          // Mill sweep: only exceedance if Method 9 required AND avg > 10%
+          if (f.method9Required) {
+            isCompliant = avg === null || avg <= 10;
+          }
+        } else {
+          // Standard form: check Method 22 and Method 9
+          isCompliant = f.method22Visible === false || (avg !== null && avg <= 10);
+        }
+        
+        return `
+          <div class="form-item ${!isCompliant ? 'exceedance' : ''}" onclick="openForm('${f.id}', false)">
+            <div class="form-item-info">
+              <div class="form-item-source">${source ? source.name : 'Unknown'}</div>
+              <div class="form-item-date">${formatDate(f.date)} ${t('forms.time')} ${f.startTime}</div>
+              <div class="form-item-date">${t('forms.observer')}: ${f.observerName}</div>
+              ${(f.method22Visible === true || f.method9Required) && avg !== null ? `<div class="form-item-date">6-${t('forms.minObservation')} ${t('forms.average')}: ${avg}%</div>` : ''}
+              ${f.didNotOperate ? `<div class="form-item-date" style="font-style: italic; color: #856404;">${t('forms.didNotOperateNote')}</div>` : ''}
+            </div>
+            <div>
+              <span class="badge ${isCompliant ? 'badge-success' : 'badge-danger'}">
+                ${isCompliant ? t('forms.compliant') : t('dashboard.exceedance')}
+              </span>
+              <span class="badge badge-certified">${t('forms.certified')}</span>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderArchivedForms() {
+      const list = document.getElementById('archivedFormsList');
+      const archivedForms = forms.filter(f => f.archived);
+      
+      if (archivedForms.length === 0) {
+        list.innerHTML = '<p style="color: #666; padding: 20px 0;">No archived forms</p>';
+        return;
+      }
+
+      list.innerHTML = archivedForms.map(f => {
+        const source = sources.find(s => s.id === f.sourceId);
+        const avg = calculateFormAverage(f);
+        
+        // Proper exceedance check for both form types
+        let isCompliant = true;
+        if (f.didNotOperate) {
+          isCompliant = true;
+        } else if (f.formType === 'millSweep') {
+          if (f.method9Required) {
+            isCompliant = avg === null || avg <= 10;
+          }
+        } else {
+          isCompliant = f.method22Visible === false || (avg !== null && avg <= 10);
+        }
+        
+        return `
+          <div class="form-item ${!isCompliant ? 'exceedance' : ''}" onclick="openForm('${f.id}', false)">
+            <div class="form-item-info">
+              <div class="form-item-source">${source ? source.name : 'Unknown'}</div>
+              <div class="form-item-date">${formatDate(f.date)} ${t('forms.time')} ${f.startTime}</div>
+              <div class="form-item-date">${t('forms.observer')}: ${f.observerName}</div>
+              ${(f.method22Visible === true || f.method9Required) && avg !== null ? `<div class="form-item-date">6-${t('forms.minObservation')} ${t('forms.average')}: ${avg}%</div>` : ''}
+            </div>
+            <div>
+              <span class="badge ${isCompliant ? 'badge-success' : 'badge-danger'}">
+                ${isCompliant ? t('forms.compliant') : t('dashboard.exceedance')}
+              </span>
+              <span class="badge badge-archived">Archived</span>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function openForm(formId, editable) {
+      const form = forms.find(f => f.id === formId);
+      if (!form) {
+        alert('Form not found. It may have been deleted.');
+        return;
+      }
+      
+      currentForm = form;
+      viewOnly = !editable;
+      showObservationForm();
+    }
+
+    function viewSource(sourceId) {
+      const source = sources.find(s => s.id === sourceId);
+      if (!source) return;
+      
+      currentForm = null;
+      viewOnly = false;
+      
+      hideAllTabs();
+      document.getElementById('sourceViewModal').classList.remove('hidden');
+      
+      const sourceForms = forms.filter(f => f.sourceId === sourceId);
+      const certifiedForms = sourceForms.filter(f => f.certified);
+      
+      let html = `
+        <h2>${source.name} ${source.inactive ? `<span class="badge badge-archived">${t('sources.inactive')}</span>` : ''}</h2>
+        <div class="source-actions" style="margin-bottom: 20px;">
+          <button class="btn btn-primary" onclick="editSource('${source.id}')">${t('sources.editSource')}</button>
+          ${!source.inactive ? `<button class="btn btn-success" onclick="createForm('${source.id}')">${t('sources.newObservation')}</button>` : ''}
+          <button class="btn ${source.inactive ? 'btn-success' : 'btn-warning'}" onclick="toggleSourceInactive('${source.id}')">
+            ${source.inactive ? t('sources.markActive') : t('sources.markInactive')}
+          </button>
+          <button class="btn btn-secondary" onclick="showTab('sources')">${t('sources.backToSources')}</button>
+        </div>
+        
+        ${source.inactive ? `
+          <div class="alert alert-warning">
+            <strong>${t('sources.inactiveMessage')}</strong> 
+            ${t('sources.clickMarkActive')}
+          </div>
+        ` : ''}
+        
+        <div class="info-box">
+          <strong>${t('sources.emissionPointId')}:</strong> ${source.emissionPointId}<br>
+          <strong>${t('sources.emissionUnit')}:</strong> ${source.emissionUnit}<br>
+          <strong>${t('sources.sourceType')}:</strong> ${source.sourceType}<br>
+          ${source.isMillSweep ? `<strong>${t('sources.millSweepDevice')}</strong><br>` : ''}
+          <strong>${t('sources.monitoringFrequency')}:</strong> <span class="badge badge-frequency">${source.monitoringFrequency || t('sources.notSet')}</span>
+        </div>
+        
+        ${source.photo ? `<img src="${source.photo}" class="source-photo">` : `<p style="color: #666;">${t('sources.noPhotoUploaded')}</p>`}
+        
+        ${source.latitude && source.longitude ? `
+          <div class="info-box">
+            <strong>${t('sources.location')}:</strong> ${source.latitude}, ${source.longitude}
+          </div>
+        ` : ''}
+        
+        <h3 style="margin-top: 20px;">${t('sources.observationForms')} (${sourceForms.length})</h3>
+        <div style="margin-top: 15px;">
+          ${certifiedForms.length === 0 ? `<p style="color: #666;">${t('sources.noCertifiedForms')}</p>` : certifiedForms.map(f => {
+            const avg = calculateFormAverage(f);
+            
+            // Proper exceedance check
+            let isCompliant = true;
+            if (f.didNotOperate) {
+              isCompliant = true;
+            } else if (f.formType === 'millSweep') {
+              if (f.method9Required) {
+                isCompliant = avg === null || avg <= 10;
+              }
+            } else {
+              isCompliant = f.method22Visible === false || (avg !== null && avg <= 10);
+            }
+            
+            return `
+              <div class="form-item ${!isCompliant ? 'exceedance' : ''}" onclick="openForm('${f.id}', false)">
+                <div class="form-item-info">
+                  <div class="form-item-date">${formatDate(f.date)} ${t('forms.time')} ${f.startTime}</div>
+                  <div class="form-item-date">${t('forms.observer')}: ${f.observerName}</div>
+                  ${f.didNotOperate ? `<div class="form-item-date" style="font-style: italic;">${t('forms.didNotOperateNote')}</div>` : ''}
+                </div>
+                <div>
+                  <span class="badge ${isCompliant ? 'badge-success' : 'badge-danger'}">
+                    ${isCompliant ? t('forms.compliant') : t('dashboard.exceedance')}
+                  </span>
+                  ${f.archived ? `<span class="badge badge-archived">${t('forms.archived')}</span>` : ''}
+                </div>
+              </div>
+            `;
+          }).join('')}
+        </div>
+      `;
+      
+      document.getElementById('sourceViewContent').innerHTML = html;
+    }
+
+    function editSource(sourceId) {
+      const source = sources.find(s => s.id === sourceId);
+      if (!source) return;
+      
+      currentForm = null;
+      viewOnly = false;
+      editingSourceId = sourceId;
+      currentPhotoBase64 = source.photo || null;
+      
+      hideAllTabs();
+      document.getElementById('addSourceModal').classList.remove('hidden');
+      document.getElementById('sourceModalTitle').textContent = 'Edit Source';
+      
+      document.getElementById('sourceName').value = source.name;
+      document.getElementById('emissionPointId').value = source.emissionPointId;
+      document.getElementById('emissionUnit').value = source.emissionUnit;
+      document.getElementById('sourceType').value = source.sourceType;
+      document.getElementById('isMillSweep').checked = source.isMillSweep || false;
+      document.getElementById('monitoringFrequency').value = source.monitoringFrequency || 'Monthly';
+      document.getElementById('latitude').value = source.latitude || '';
+      document.getElementById('longitude').value = source.longitude || '';
+      
+      updateMillCheckbox();
+      
+      if (source.photo) {
+        document.getElementById('photoPreview').innerHTML = 
+          `<img src="${source.photo}" class="source-photo"><br>
+           <button class="btn btn-small btn-danger" onclick="removePhoto()">Remove Photo</button>`;
+      }
+    }
+
+    function calculateFormAverage(form) {
+      // Handle mill sweep forms
+      if (form.formType === 'millSweep') {
+        if (!form.method9Required) return null;
+        const readings = form.method9Readings.map(r => parseFloat(r) || 0);
+        
+        let maxSum = 0;
+        for (let i = 0; i <= readings.length - 24; i++) {
+          const sum = readings.slice(i, i + 24).reduce((a, b) => a + b, 0);
+          if (sum > maxSum) maxSum = sum;
+        }
+        return Math.round((maxSum / 24) * 10) / 10;
+      }
+      
+      // Handle standard forms
+      if (!form.method22Visible) return null;
+      const readings = form.method9Readings.map(r => parseFloat(r) || 0);
+      
+      let maxSum = 0;
+      for (let i = 0; i <= readings.length - 24; i++) {
+        const sum = readings.slice(i, i + 24).reduce((a, b) => a + b, 0);
+        if (sum > maxSum) maxSum = sum;
+      }
+      return Math.round((maxSum / 24) * 10) / 10;
+    }
+
+    async function toggleSourceInactive(sourceId) {
+      const source = sources.find(s => s.id === sourceId);
+      if (!source) return;
+      
+      const newStatus = !source.inactive;
+      const action = newStatus ? 'inactive' : 'active';
+      
+      if (!confirm(`Mark this source as ${action}? ${newStatus ? 'It will be excluded from compliance tracking.' : 'It will be included in compliance tracking again.'}`)) {
+        return;
+      }
+      
+      try {
+        // Update in Supabase
+        const { error } = await supabaseClient
+          .from('sources')
+          .update({ inactive: newStatus })
+          .eq('id', sourceId);
+        
+        if (error) throw error;
+        
+        // Update local
+        source.inactive = newStatus;
+        const index = sources.findIndex(s => s.id === sourceId);
+        if (index >= 0) {
+          sources[index] = source;
+        }
+        
+        // Refresh view
+        viewSource(sourceId);
+        renderDashboard();
+      } catch (error) {
+        console.error('Error toggling source status:', error);
+        alert('Error updating source status: ' + error.message);
+      }
+    }
+
+    function showAddSource() {
+      currentForm = null;
+      viewOnly = false;
+      editingSourceId = null;
+      currentPhotoBase64 = null;
+      
+      hideAllTabs();
+      document.getElementById('addSourceModal').classList.remove('hidden');
+      document.getElementById('sourceModalTitle').textContent = 'Add New Source';
+      
+      document.getElementById('sourceName').value = '';
+      document.getElementById('emissionPointId').value = '';
+      document.getElementById('emissionUnit').value = '';
+      document.getElementById('sourceType').value = 'Raw Material Storage Bin';
+      document.getElementById('isMillSweep').checked = false;
+      document.getElementById('monitoringFrequency').value = 'Monthly';
+      document.getElementById('latitude').value = '';
+      document.getElementById('longitude').value = '';
+      document.getElementById('photoUpload').value = '';
+      document.getElementById('photoPreview').innerHTML = '';
+      
+      updateMillCheckbox();
+    }
+
+    function cancelAddSource() {
+      editingSourceId = null;
+      currentPhotoBase64 = null;
+      currentForm = null;
+      viewOnly = false;
+      
+      hideAllTabs();
+      document.getElementById('sourcesTab').classList.remove('hidden');
+      renderSources();
+    }
+
+    async function saveSource() {
+      const sourceData = {
+        name: document.getElementById('sourceName').value,
+        emission_point_id: document.getElementById('emissionPointId').value,
+        emission_unit: document.getElementById('emissionUnit').value,
+        source_type: document.getElementById('sourceType').value,
+        is_mill_sweep: document.getElementById('isMillSweep').checked,
+        monitoring_frequency: document.getElementById('monitoringFrequency').value,
+        latitude: parseFloat(document.getElementById('latitude').value) || null,
+        longitude: parseFloat(document.getElementById('longitude').value) || null,
+        photo: currentPhotoBase64,
+        user_id: currentUser.id
+      };
+      
+      if (!sourceData.name || !sourceData.emission_point_id || !sourceData.emission_unit) {
+        alert('Please fill all required fields');
+        return;
+      }
+      
+      try {
+        if (editingSourceId) {
+          // Update existing source
+          const { error } = await supabaseClient
+            .from('sources')
+            .update(sourceData)
+            .eq('id', editingSourceId);
+          
+          if (error) throw error;
+          editingSourceId = null;
+        } else {
+          // Insert new source
+          const { error } = await supabaseClient
+            .from('sources')
+            .insert([sourceData]);
+          
+          if (error) throw error;
+        }
+        
+        currentPhotoBase64 = null;
+        await loadSources();
+        cancelAddSource();
+      } catch (error) {
+        console.error('Error saving source:', error);
+        alert('Error saving source: ' + error.message);
+      }
+    }
+
+    function renderSources() {
+      const list = document.getElementById('sourcesList');
+      if (sources.length === 0) {
+        list.innerHTML = '<p style="color: #666; padding: 20px;">No sources added yet</p>';
+        return;
+      }
+      
+      // Separate active and inactive sources
+      const activeSources = sources.filter(s => !s.inactive);
+      const inactiveSources = sources.filter(s => s.inactive);
+      
+      let html = '';
+      
+      // Render active sources
+      if (activeSources.length > 0) {
+        html += `<h2 style="color: #1e3c72; margin-bottom: 15px;">${t('sources.activeSources')}</h2>`;
+        html += renderSourcesGroup(activeSources);
+      }
+      
+      // Render inactive sources
+      if (inactiveSources.length > 0) {
+        html += `
+          <div style="margin-top: 40px; padding-top: 20px; border-top: 2px solid #ddd;">
+            <h2 style="color: #6c757d; margin-bottom: 15px;">${t('sources.inactiveSources')}</h2>
+            <p style="color: #666; margin-bottom: 15px; font-style: italic;">
+              ${currentLanguage === 'es' ? 'Estas fuentes están inactivas y excluidas del seguimiento de cumplimiento.' : 'These sources are inactive and excluded from compliance tracking.'}
+            </p>
+        `;
+        html += renderSourcesGroup(inactiveSources, true);
+        html += '</div>';
+      }
+      
+      list.innerHTML = html;
+    }
+    
+    function renderSourcesGroup(sourcesList, isInactive = false) {
+      // Group sources by Emission Unit
+      const groupedSources = {};
+      sourcesList.forEach(s => {
+        const unit = s.emissionUnit || 'Unassigned';
+        if (!groupedSources[unit]) {
+          groupedSources[unit] = [];
+        }
+        groupedSources[unit].push(s);
+      });
+      
+      // Sort emission units alphabetically
+      const sortedUnits = Object.keys(groupedSources).sort();
+      
+      let html = '';
+      sortedUnits.forEach(unit => {
+        html += `
+          <div style="margin-bottom: 25px;">
+            <h3 style="color: ${isInactive ? '#6c757d' : '#1e3c72'}; margin-bottom: 10px; padding-bottom: 5px; border-bottom: 2px solid ${isInactive ? '#6c757d' : '#1e3c72'};">
+              Emission Unit: ${unit}
+            </h3>
+        `;
+        
+        groupedSources[unit].forEach(s => {
+          html += `
+            <div class="source-card" style="margin-bottom: 10px; ${isInactive ? 'opacity: 0.7; background: #f0f0f0;' : ''}">
+              <div style="display: flex; justify-content: space-between; align-items: start; margin-bottom: 10px;">
+                <div>
+                  <strong style="font-size: 16px;">${s.name}</strong> (${s.emissionPointId})
+                  ${isInactive ? `<span class="badge badge-archived" style="margin-left: 8px;">${t('sources.inactive')}</span>` : ''}
+                  <br><span class="badge badge-frequency" style="margin-top: 5px;">${s.monitoringFrequency || t('sources.notSet')}</span>
+                </div>
+                <div class="source-actions">
+                  <button class="btn btn-small btn-secondary" onclick="viewSource('${s.id}')">${t('sources.view')}</button>
+                  <button class="btn btn-small btn-primary" onclick="editSource('${s.id}')">${t('sources.edit')}</button>
+                  ${!isInactive ? `<button class="btn btn-small btn-success" onclick="createForm('${s.id}')">${t('sources.newForm')}</button>` : ''}
+                </div>
+              </div>
+              <div style="font-size: 14px; color: #666;">
+                ${s.sourceType}
+                ${s.isMillSweep ? '<br><span style="color: #1565c0;">Mill Sweep or Air Sep</span>' : ''}
+              </div>
+            </div>
+          `;
+        });
+        
+        html += '</div>';
+      });
+      
+      return html;
+    }
+
+    async function createForm(sourceId) {
+      const source = sources.find(s => s.id === sourceId);
+      if (!source) return;
+      
+      // Different form structure for Mill Sweep/Air Sep devices
+      if (source.isMillSweep) {
+        currentForm = {
+          id: Date.now().toString(),
+          sourceId: sourceId,
+          formType: 'millSweep',
+          date: new Date().toISOString().split('T')[0],
+          startTime: '',
+          
+          // Initial Method 22 (6 minutes)
+          initialMethod22Visible: null,
+          initialMeteorologicalConditions: '',
+          
+          // Follow-up Method 22 (within 24 hours if visible emissions)
+          followUpRequired: false,
+          followUpDate: '',
+          followUpTime: '',
+          followUpMethod22Visible: null,
+          followUpMeteorologicalConditions: '',
+          
+          // Method 9 (if follow-up shows visible emissions)
+          method9Required: false,
+          method9StartTime: '',
+          method9Readings: Array(120).fill(0),
+          
+          correctiveActions: null,
+          correctiveComments: '',
+          observerName: '',
+          observerTitle: '',
+          certified: false,
+          archived: false,
+          didNotOperate: false
+        };
+      } else {
+        // Standard form (10-minute Method 22)
+        currentForm = {
+          id: Date.now().toString(),
+          sourceId: sourceId,
+          formType: 'standard',
+          date: new Date().toISOString().split('T')[0],
+          startTime: '',
+          method22Visible: null,
+          meteorological: '',
+          method9StartTime: '',
+          method9Readings: Array(120).fill(0),
+          correctiveActions: null,
+          correctiveComments: '',
+          observerName: '',
+          observerTitle: '',
+          certified: false,
+          archived: false,
+          didNotOperate: false
+        };
+      }
+      
+      viewOnly = false;
+      
+      // Add to local array first
+      forms.push(currentForm);
+      
+      // Save to Supabase immediately as draft
+      await saveFormToSupabase();
+      
+      showObservationForm();
+    }
+
+    function setInitialMethod22(value) {
+      currentForm.initialMethod22Visible = value;
+      currentForm.followUpRequired = value; // If visible, follow-up is required
+      updateCurrentForm('initialMethod22Visible', value);
+      updateCurrentForm('followUpRequired', value);
+      showObservationForm();
+    }
+
+    function setFollowUpMethod22(value) {
+      currentForm.followUpMethod22Visible = value;
+      currentForm.method9Required = value; // If still visible, Method 9 is required
+      updateCurrentForm('followUpMethod22Visible', value);
+      updateCurrentForm('method9Required', value);
+      showObservationForm();
+    }
+
+    function showObservationForm() {
+      const source = sources.find(s => s.id === currentForm.sourceId);
+      if (!source) {
+        alert('Source not found for this form');
+        cancelForm();
+        return;
+      }
+      
+      hideAllTabs();
+      document.getElementById('observationForm').classList.remove('hidden');
+      
+      // Route to appropriate form renderer
+      if (currentForm.formType === 'millSweep') {
+        renderMillSweepForm(source);
+      } else {
+        renderStandardForm(source);
+      }
+    }
+
+    function renderStandardForm(source) {
+      const disabled = viewOnly ? 'disabled' : '';
+      
+      let html = `
+        ${viewOnly ? '<div class="alert alert-info">This form is certified and cannot be edited. View only.</div>' : ''}
+        
+        <div class="info-box">
+          <strong>Source:</strong> ${source.name} (${source.emissionPointId})<br>
+          <strong>Monitoring Frequency:</strong> <span class="badge badge-frequency">${source.monitoringFrequency || 'Not set'}</span>
+        </div>
+        
+        <div class="form-group" style="background: #fff3cd; padding: 15px; border-radius: 8px; border-left: 4px solid #ffc107;">
+          <label style="display: flex; align-items: center; gap: 10px; cursor: pointer; margin: 0;">
+            <input type="checkbox" ${currentForm.didNotOperate ? 'checked' : ''} 
+              onchange="toggleDidNotOperate(this.checked)" ${disabled}
+              style="width: 20px; height: 20px; cursor: pointer;">
+            <span style="font-size: 16px; font-weight: bold;">Did not operate this ${getFrequencyPeriod(source.monitoringFrequency)}</span>
+          </label>
+          <p style="margin: 10px 0 0 30px; color: #856404; font-size: 14px;">
+            Check this box if the source did not operate during the required monitoring period. 
+            Only date, time, and observer information will be required.
+          </p>
+        </div>
+        
+        <div id="observationFields" class="${currentForm.didNotOperate ? 'hidden' : ''}">
+        
+        <div class="grid">
+          <div class="form-group">
+            <label>Date *</label>
+            <input type="date" value="${currentForm.date}" onchange="updateCurrentForm('date', this.value)" ${disabled}>
+          </div>
+          <div class="form-group">
+            <label>Start Time *</label>
+            <input type="time" value="${currentForm.startTime}" onchange="updateCurrentForm('startTime', this.value)" ${disabled}>
+          </div>
+        </div>
+
+        <h3 style="margin: 20px 0 10px;">Method 22 - 10 Minute Observation</h3>
+        
+        <div class="form-group">
+          <label>Meteorological Conditions</label>
+          <textarea rows="3" onchange="updateCurrentForm('meteorological', this.value)" ${disabled}>${currentForm.meteorological || ''}</textarea>
+        </div>
+
+        <div class="form-group">
+          <label>Visible emissions during 10-minute observation? *</label>
+          <div class="radio-group">
+            <label class="radio-label ${currentForm.method22Visible === false ? 'selected' : ''}" ${disabled ? '' : 'onclick="setMethod22(false)"'}>
+              <input type="radio" name="m22" ${currentForm.method22Visible === false ? 'checked' : ''} ${disabled}> No
+            </label>
+            <label class="radio-label ${currentForm.method22Visible === true ? 'selected' : ''}" ${disabled ? '' : 'onclick="setMethod22(true)"'}>
+              <input type="radio" name="m22" ${currentForm.method22Visible === true ? 'checked' : ''} ${disabled}> Yes
+            </label>
+          </div>
+        </div>
+
+        <div id="method9Section" class="${currentForm.method22Visible === true ? '' : 'hidden'}">
+          <div class="alert alert-warning">
+            Visible emissions detected. Complete Method 9 opacity readings (120 readings, every 15 seconds for 30 minutes).
+          </div>
+
+          <div class="form-group">
+            <label>Method 9 Start Time *</label>
+            <input type="time" value="${currentForm.method9StartTime}" onchange="updateCurrentForm('method9StartTime', this.value)" ${disabled}>
+          </div>
+
+          <div class="form-group">
+            <label>Opacity Readings (0-100%, increments of 5) - 4 readings per minute for 30 minutes</label>
+            <div style="max-height: 600px; overflow-y: auto; padding: 15px; background: #f8f9fa; border-radius: 4px;">
+              ${Array.from({length: 30}, (_, minute) => `
+                <div style="display: grid; grid-template-columns: 80px repeat(4, 1fr); gap: 10px; margin-bottom: 12px; align-items: center;">
+                  <strong style="color: #1e3c72;">Min ${minute + 1}:</strong>
+                  ${Array.from({length: 4}, (_, reading) => {
+                    const index = minute * 4 + reading;
+                    return `
+                      <div style="text-align: center;">
+                        <small style="display: block; color: #666; margin-bottom: 4px;">#${index + 1}</small>
+                        <input type="number" min="0" max="100" step="5" value="${currentForm.method9Readings[index]}" 
+                          onchange="updateReading(${index}, this.value)" 
+                          style="width: 100%; padding: 10px; font-size: 16px; text-align: center;" ${disabled}>
+                      </div>
+                    `;
+                  }).join('')}
+                </div>
+              `).join('')}
+            </div>
+          </div>
+
+          <div id="averageResult"></div>
+
+          <h3 style="margin: 20px 0 10px;">Corrective Actions</h3>
+          <div class="form-group">
+            <label>Corrective actions initiated? *</label>
+            <div class="radio-group">
+              <label class="radio-label ${currentForm.correctiveActions === true ? 'selected' : ''}" ${disabled ? '' : 'onclick="setCorrectiveActions(true)"'}>
+                <input type="radio" name="corrective" ${currentForm.correctiveActions === true ? 'checked' : ''} ${disabled}> Yes
+              </label>
+              <label class="radio-label ${currentForm.correctiveActions === false ? 'selected' : ''}" ${disabled ? '' : 'onclick="setCorrectiveActions(false)"'}>
+                <input type="radio" name="corrective" ${currentForm.correctiveActions === false ? 'checked' : ''} ${disabled}> No
+              </label>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label>Comments</label>
+            <textarea rows="3" onchange="updateCurrentForm('correctiveComments', this.value)" ${disabled}>${currentForm.correctiveComments || ''}</textarea>
+          </div>
+        </div>
+        
+        </div>
+        <!-- End of observationFields div -->
+        
+        <!-- Basic info section - always visible -->
+        <div class="grid" style="margin-top: 20px;">
+          <div class="form-group">
+            <label>Date *</label>
+            <input type="date" value="${currentForm.date}" onchange="updateCurrentForm('date', this.value)" ${disabled}>
+          </div>
+          <div class="form-group">
+            <label>Time *</label>
+            <input type="time" value="${currentForm.startTime}" onchange="updateCurrentForm('startTime', this.value)" ${disabled}>
+          </div>
+        </div>
+
+        <h3 style="margin: 20px 0 10px;">Observer Information</h3>
+        <div class="grid">
+          <div class="form-group">
+            <label>Observer Name *</label>
+            <input type="text" value="${currentForm.observerName}" onchange="updateCurrentForm('observerName', this.value)" ${disabled}>
+          </div>
+          <div class="form-group">
+            <label>Observer Title *</label>
+            <input type="text" value="${currentForm.observerTitle}" onchange="updateCurrentForm('observerTitle', this.value)" ${disabled}>
+          </div>
+        </div>
+
+        ${currentForm.certified ? `
+          <div class="alert alert-success">
+            <strong>Certification Statement:</strong> I certify that this opacity observation was conducted in accordance with 40 CFR 63.1350(f) and that the information contained herein is true and accurate to the best of my knowledge.
+            <br><br><strong>Certified on:</strong> ${new Date(currentForm.certifiedDate).toLocaleString()}
+            ${currentForm.didNotOperate ? '<br><br><strong>Note:</strong> Source did not operate during this monitoring period.' : ''}
+          </div>
+        ` : ''}
+
+        <div style="display: flex; gap: 10px; margin-top: 20px;">
+          <button class="btn btn-secondary" onclick="cancelForm()">Back</button>
+          ${!viewOnly ? '<button class="btn btn-danger" onclick="showDiscardModal()">Discard Draft</button>' : ''}
+          ${!viewOnly ? '<button class="btn btn-primary" onclick="certifyForm()">Certify Form</button>' : ''}
+        </div>
+      `;
+      
+      document.getElementById('formContent').innerHTML = html;
+      if (currentForm.method22Visible === true) {
+        calculateAverage();
+      }
+    }
+
+    function renderMillSweepForm(source) {
+      const disabled = viewOnly ? 'disabled' : '';
+      
+      let html = `
+        ${viewOnly ? '<div class="alert alert-info">This form is certified and cannot be edited. View only.</div>' : ''}
+        
+        <div class="alert alert-info">
+          <strong>Mill Sweep & Air Separator PM Control Device Form</strong><br>
+          Per 40 CFR 63.1350(f)(2) - Daily monitoring requirement with 6-minute Method 22
+        </div>
+        
+        <div class="info-box">
+          <strong>Source:</strong> ${source.name} (${source.emissionPointId})<br>
+          <strong>Monitoring Frequency:</strong> <span class="badge badge-frequency">Daily</span>
+        </div>
+        
+        <div class="form-group" style="background: #fff3cd; padding: 15px; border-radius: 8px; border-left: 4px solid #ffc107;">
+          <label style="display: flex; align-items: center; gap: 10px; cursor: pointer; margin: 0;">
+            <input type="checkbox" ${currentForm.didNotOperate ? 'checked' : ''} 
+              onchange="toggleDidNotOperate(this.checked)" ${disabled}
+              style="width: 20px; height: 20px; cursor: pointer;">
+            <span style="font-size: 16px; font-weight: bold;">Did not operate this day</span>
+          </label>
+          <p style="margin: 10px 0 0 30px; color: #856404; font-size: 14px;">
+            Check this box if the source did not operate during this monitoring day. 
+            Only date, time, and observer information will be required.
+          </p>
+        </div>
+        
+        <div id="observationFields" class="${currentForm.didNotOperate ? 'hidden' : ''}">
+        
+        <div class="grid">
+          <div class="form-group">
+            <label>Date *</label>
+            <input type="date" value="${currentForm.date}" onchange="updateCurrentForm('date', this.value)" ${disabled}>
+          </div>
+          <div class="form-group">
+            <label>Start Time *</label>
+            <input type="time" value="${currentForm.startTime}" onchange="updateCurrentForm('startTime', this.value)" ${disabled}>
+          </div>
+        </div>
+
+        <h3 style="margin: 20px 0 10px;">Initial Method 22 - 6 Minute Observation</h3>
+        <p style="color: #666; margin-bottom: 10px;">Daily visible emissions observation of mill sweep and air separator PMCD</p>
+        
+        <div class="form-group">
+          <label>Meteorological Conditions</label>
+          <textarea rows="3" onchange="updateCurrentForm('initialMeteorologicalConditions', this.value)" ${disabled}>${currentForm.initialMeteorologicalConditions || ''}</textarea>
+        </div>
+
+        <div class="form-group">
+          <label>Visible emissions during 6-minute observation? *</label>
+          <div class="radio-group">
+            <label class="radio-label ${currentForm.initialMethod22Visible === false ? 'selected' : ''}" ${disabled ? '' : 'onclick="setInitialMethod22(false)"'}>
+              <input type="radio" name="initial_m22" ${currentForm.initialMethod22Visible === false ? 'checked' : ''} ${disabled}> No
+            </label>
+            <label class="radio-label ${currentForm.initialMethod22Visible === true ? 'selected' : ''}" ${disabled ? '' : 'onclick="setInitialMethod22(true)"'}>
+              <input type="radio" name="initial_m22" ${currentForm.initialMethod22Visible === true ? 'checked' : ''} ${disabled}> Yes
+            </label>
+          </div>
+        </div>
+
+        ${currentForm.followUpRequired ? `
+          <div class="alert alert-warning">
+            <strong>Follow-up Required:</strong> Visible emissions observed. Within 24 hours, conduct follow-up Method 22 test.
+          </div>
+
+          <h3 style="margin: 20px 0 10px;">Follow-Up Method 22 - 6 Minute Observation</h3>
+          <p style="color: #666; margin-bottom: 10px;">Conducted within 24 hours of initial observation</p>
+
+          <div class="grid">
+            <div class="form-group">
+              <label>Follow-Up Date *</label>
+              <input type="date" value="${currentForm.followUpDate || ''}" onchange="updateCurrentForm('followUpDate', this.value)" ${disabled}>
+            </div>
+            <div class="form-group">
+              <label>Follow-Up Time *</label>
+              <input type="time" value="${currentForm.followUpTime || ''}" onchange="updateCurrentForm('followUpTime', this.value)" ${disabled}>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label>Meteorological Conditions</label>
+            <textarea rows="3" onchange="updateCurrentForm('followUpMeteorologicalConditions', this.value)" ${disabled}>${currentForm.followUpMeteorologicalConditions || ''}</textarea>
+          </div>
+
+          <div class="form-group">
+            <label>Visible emissions during follow-up observation? *</label>
+            <div class="radio-group">
+              <label class="radio-label ${currentForm.followUpMethod22Visible === false ? 'selected' : ''}" ${disabled ? '' : 'onclick="setFollowUpMethod22(false)"'}>
+                <input type="radio" name="followup_m22" ${currentForm.followUpMethod22Visible === false ? 'checked' : ''} ${disabled}> No
+              </label>
+              <label class="radio-label ${currentForm.followUpMethod22Visible === true ? 'selected' : ''}" ${disabled ? '' : 'onclick="setFollowUpMethod22(true)"'}>
+                <input type="radio" name="followup_m22" ${currentForm.followUpMethod22Visible === true ? 'checked' : ''} ${disabled}> Yes
+              </label>
+            </div>
+          </div>
+        ` : ''}
+
+        ${currentForm.method9Required ? `
+          <div class="alert alert-danger">
+            <strong>Method 9 Required:</strong> Visible emissions still observed during follow-up. Complete Method 9 opacity test.
+          </div>
+
+          <h3 style="margin: 20px 0 10px;">Method 9 - 30 Minute Opacity Test</h3>
+
+          <div class="form-group">
+            <label>Method 9 Start Time *</label>
+            <input type="time" value="${currentForm.method9StartTime || ''}" onchange="updateCurrentForm('method9StartTime', this.value)" ${disabled}>
+          </div>
+
+          <div class="form-group">
+            <label>Opacity Readings (0-100%, increments of 5) - 4 readings per minute for 30 minutes</label>
+            <div style="max-height: 600px; overflow-y: auto; padding: 15px; background: #f8f9fa; border-radius: 4px;">
+              ${Array.from({length: 30}, (_, minute) => `
+                <div style="display: grid; grid-template-columns: 80px repeat(4, 1fr); gap: 10px; margin-bottom: 12px; align-items: center;">
+                  <strong style="color: #1e3c72;">Min ${minute + 1}:</strong>
+                  ${Array.from({length: 4}, (_, reading) => {
+                    const index = minute * 4 + reading;
+                    return `
+                      <div style="text-align: center;">
+                        <small style="display: block; color: #666; margin-bottom: 4px;">#${index + 1}</small>
+                        <input type="number" min="0" max="100" step="5" value="${currentForm.method9Readings[index]}" 
+                          onchange="updateReading(${index}, this.value)" 
+                          style="width: 100%; padding: 10px; font-size: 16px; text-align: center;" ${disabled}>
+                      </div>
+                    `;
+                  }).join('')}
+                </div>
+              `).join('')}
+            </div>
+          </div>
+
+          <div id="averageResult"></div>
+
+          <h3 style="margin: 20px 0 10px;">Corrective Actions</h3>
+          <div class="form-group">
+            <label>Corrective actions initiated? *</label>
+            <div class="radio-group">
+              <label class="radio-label ${currentForm.correctiveActions === true ? 'selected' : ''}" ${disabled ? '' : 'onclick="setCorrectiveActions(true)"'}>
+                <input type="radio" name="corrective" ${currentForm.correctiveActions === true ? 'checked' : ''} ${disabled}> Yes
+              </label>
+              <label class="radio-label ${currentForm.correctiveActions === false ? 'selected' : ''}" ${disabled ? '' : 'onclick="setCorrectiveActions(false)"'}>
+                <input type="radio" name="corrective" ${currentForm.correctiveActions === false ? 'checked' : ''} ${disabled}> No
+              </label>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label>Comments</label>
+            <textarea rows="3" onchange="updateCurrentForm('correctiveComments', this.value)" ${disabled}>${currentForm.correctiveComments || ''}</textarea>
+          </div>
+        ` : ''}
+        
+        </div>
+        <!-- End of observationFields div -->
+        
+        <!-- Basic info section - always visible -->
+        <div class="grid" style="margin-top: 20px;">
+          <div class="form-group">
+            <label>Date *</label>
+            <input type="date" value="${currentForm.date}" onchange="updateCurrentForm('date', this.value)" ${disabled}>
+          </div>
+          <div class="form-group">
+            <label>Time *</label>
+            <input type="time" value="${currentForm.startTime}" onchange="updateCurrentForm('startTime', this.value)" ${disabled}>
+          </div>
+        </div>
+
+        <h3 style="margin: 20px 0 10px;">Observer Information</h3>
+        <div class="grid">
+          <div class="form-group">
+            <label>Observer Name *</label>
+            <input type="text" value="${currentForm.observerName}" onchange="updateCurrentForm('observerName', this.value)" ${disabled}>
+          </div>
+          <div class="form-group">
+            <label>Observer Title *</label>
+            <input type="text" value="${currentForm.observerTitle}" onchange="updateCurrentForm('observerTitle', this.value)" ${disabled}>
+          </div>
+        </div>
+
+        ${currentForm.certified ? `
+          <div class="alert alert-success">
+            <strong>Certification Statement:</strong> I certify that this opacity observation was conducted in accordance with 40 CFR 63.1350(f)(2) and that the information contained herein is true and accurate to the best of my knowledge.
+            <br><br><strong>Certified on:</strong> ${new Date(currentForm.certifiedDate).toLocaleString()}
+            ${currentForm.didNotOperate ? '<br><br><strong>Note:</strong> Source did not operate during this monitoring period.' : ''}
+          </div>
+        ` : ''}
+
+        <div style="display: flex; gap: 10px; margin-top: 20px;">
+          <button class="btn btn-secondary" onclick="cancelForm()">Back</button>
+          ${!viewOnly ? '<button class="btn btn-danger" onclick="showDiscardModal()">Discard Draft</button>' : ''}
+          ${!viewOnly ? '<button class="btn btn-primary" onclick="certifyMillSweepForm()">Certify Form</button>' : ''}
+        </div>
+        </div>
+      `;
+      
+      document.getElementById('formContent').innerHTML = html;
+      if (currentForm.method9Required) {
+        calculateAverage();
+      }
+    }
+
+
+    async function saveFormToSupabase() {
+      if (!currentForm) return;
+      
+      console.log('Saving form - Date field:', currentForm.date);
+      
+      const formData = {
+        source_id: currentForm.sourceId,
+        form_type: currentForm.formType,
+        date: currentForm.date || null,
+        start_time: currentForm.startTime || null,
+        method22_visible: currentForm.method22Visible,
+        meteorological: currentForm.meteorological || null,
+        initial_method22_visible: currentForm.initialMethod22Visible,
+        initial_meteorological_conditions: currentForm.initialMeteorologicalConditions || null,
+        follow_up_required: currentForm.followUpRequired || false,
+        follow_up_date: currentForm.followUpDate || null,
+        follow_up_time: currentForm.followUpTime || null,
+        follow_up_method22_visible: currentForm.followUpMethod22Visible,
+        follow_up_meteorological_conditions: currentForm.followUpMeteorologicalConditions || null,
+        method9_required: currentForm.method9Required || false,
+        method9_start_time: currentForm.method9StartTime || null,
+        method9_readings: currentForm.method9Readings,
+        corrective_actions: currentForm.correctiveActions,
+        corrective_comments: currentForm.correctiveComments || null,
+        observer_name: currentForm.observerName || null,
+        observer_title: currentForm.observerTitle || null,
+        certified: currentForm.certified || false,
+        certified_date: currentForm.certifiedDate || null,
+        archived: currentForm.archived || false,
+        did_not_operate: currentForm.didNotOperate || false,
+        user_id: currentUser.id
+      };
+      
+      try {
+        // Check if this is a UUID (form already in Supabase) or timestamp (new form)
+        const isUUID = currentForm.id.length > 20 && currentForm.id.includes('-');
+        
+        if (isUUID) {
+          // Update existing Supabase record
+          const { error } = await supabaseClient
+            .from('forms')
+            .update(formData)
+            .eq('id', currentForm.id);
+          
+          if (error) throw error;
+          console.log('Form updated in Supabase');
+        } else {
+          // Insert new form
+          const { data, error } = await supabaseClient
+            .from('forms')
+            .insert([formData])
+            .select();
+          
+          if (error) throw error;
+          
+          // Update currentForm with the UUID from Supabase
+          if (data && data[0]) {
+            const oldId = currentForm.id;
+            currentForm.id = data[0].id;
+            
+            // Update in local forms array
+            const index = forms.findIndex(f => f.id === oldId);
+            if (index >= 0) {
+              forms[index].id = data[0].id;
+            }
+            
+            console.log('Form created in Supabase with ID:', data[0].id);
+          }
+        }
+        
+        await loadForms();
+      } catch (error) {
+        console.error('Error saving form:', error);
+        alert('Error saving form: ' + error.message);
+      }
+    }
+
+    function updateCurrentForm(field, value) {
+      currentForm[field] = value;
+      const index = forms.findIndex(f => f.id === currentForm.id);
+      if (index >= 0) {
+        forms[index] = currentForm;
+      }
+      // Auto-save to Supabase
+      saveFormToSupabase();
+    }
+
+    function toggleDidNotOperate(checked) {
+      currentForm.didNotOperate = checked;
+      updateCurrentForm('didNotOperate', checked);
+      
+      // Clear observation data when "did not operate" is checked
+      if (checked) {
+        currentForm.method22Visible = null;
+        currentForm.meteorological = '';
+        currentForm.method9Required = false;
+        currentForm.method9StartTime = '';
+        currentForm.method9Readings = Array(120).fill(0);
+        currentForm.correctiveActions = null;
+        currentForm.correctiveComments = '';
+      }
+      
+      showObservationForm();
+    }
+    
+    function getFrequencyPeriod(frequency) {
+      switch(frequency) {
+        case 'Daily': return 'day';
+        case 'Monthly': return 'month';
+        case 'Semi-Annually': return 'semi-annual period';
+        case 'Annually': return 'year';
+        default: return 'period';
+      }
+    }
+    
+    function formatDate(dateString) {
+      // Format date from YYYY-MM-DD without timezone conversion
+      if (!dateString) return 'No date';
+      const parts = dateString.split('-');
+      if (parts.length !== 3) return dateString;
+      const [year, month, day] = parts;
+      return `${month}/${day}/${year}`;
+    }
+
+    function setMethod22(value) {
+      currentForm.method22Visible = value;
+      updateCurrentForm('method22Visible', value);
+      showObservationForm();
+    }
+
+    function setCorrectiveActions(value) {
+      currentForm.correctiveActions = value;
+      updateCurrentForm('correctiveActions', value);
+      showObservationForm();
+    }
+
+    function updateReading(index, value) {
+      const numValue = parseInt(value) || 0;
+      currentForm.method9Readings[index] = Math.round(numValue / 5) * 5;
+      updateCurrentForm('method9Readings', currentForm.method9Readings);
+      calculateAverage();
+    }
+
+    function calculateAverage() {
+      const readings = currentForm.method9Readings.map(r => parseFloat(r) || 0);
+      
+      let maxSum = 0;
+      for (let i = 0; i <= readings.length - 24; i++) {
+        const sum = readings.slice(i, i + 24).reduce((a, b) => a + b, 0);
+        if (sum > maxSum) maxSum = sum;
+      }
+      
+      const avg = Math.round((maxSum / 24) * 10) / 10;
+      const isCompliant = avg <= 10;
+      
+      document.getElementById('averageResult').innerHTML = `
+        <div class="alert ${isCompliant ? 'alert-success' : 'alert-danger'}">
+          <h4>6-Minute Average (Highest Consecutive 24 Readings): ${avg}%</h4>
+          <p>${isCompliant ? 'COMPLIANT (≤10%)' : 'EXCEEDANCE (>10%)'}</p>
+        </div>
+      `;
+    }
+
+    function cancelForm() {
+      currentForm = null;
+      viewOnly = false;
+      hideAllTabs();
+      document.getElementById('dashboardTab').classList.remove('hidden');
+      renderDashboard();
+    }
+
+    async function certifyForm() {
+      // Basic required fields
+      if (!currentForm.startTime || !currentForm.observerName || !currentForm.observerTitle) {
+        alert('Please complete all required fields');
+        return;
+      }
+      
+      // Skip observation validation if source did not operate
+      if (!currentForm.didNotOperate) {
+        if (currentForm.method22Visible === null) {
+          alert('Please indicate if visible emissions were observed');
+          return;
+        }
+        
+        if (currentForm.method22Visible === true) {
+          if (!currentForm.method9StartTime) {
+            alert('Please enter Method 9 start time');
+            return;
+          }
+          if (currentForm.correctiveActions === null) {
+            alert('Please indicate if corrective actions were initiated');
+            return;
+          }
+        }
+      }
+      
+      if (confirm('Certify this form? It cannot be edited after certification.')) {
+        currentForm.certified = true;
+        currentForm.certifiedDate = new Date().toISOString();
+        
+        const index = forms.findIndex(f => f.id === currentForm.id);
+        if (index >= 0) {
+          forms[index] = currentForm;
+        }
+        
+        await saveFormToSupabase();
+        alert('Form certified successfully!');
+        cancelForm();
+      }
+    }
+
+    async function certifyMillSweepForm() {
+      // Basic required fields
+      if (!currentForm.startTime || !currentForm.observerName || !currentForm.observerTitle) {
+        alert('Please complete all required fields');
+        return;
+      }
+      
+      // Skip observation validation if source did not operate
+      if (!currentForm.didNotOperate) {
+        if (currentForm.initialMethod22Visible === null) {
+          alert('Please indicate if visible emissions were observed during initial test');
+          return;
+        }
+        
+        if (currentForm.followUpRequired) {
+          if (!currentForm.followUpDate || !currentForm.followUpTime) {
+            alert('Please complete follow-up date and time');
+            return;
+          }
+          if (currentForm.followUpMethod22Visible === null) {
+            alert('Please indicate if visible emissions were observed during follow-up test');
+            return;
+          }
+        }
+        
+        if (currentForm.method9Required) {
+          if (!currentForm.method9StartTime) {
+            alert('Please enter Method 9 start time');
+            return;
+          }
+          if (currentForm.correctiveActions === null) {
+            alert('Please indicate if corrective actions were initiated');
+            return;
+          }
+        }
+      }
+      
+      if (confirm('Certify this form? It cannot be edited after certification.')) {
+        currentForm.certified = true;
+        currentForm.certifiedDate = new Date().toISOString();
+        
+        const index = forms.findIndex(f => f.id === currentForm.id);
+        if (index >= 0) {
+          forms[index] = currentForm;
+        }
+        
+        await saveFormToSupabase();
+        alert('Form certified successfully!');
+        cancelForm();
+      }
+    }
+
+    function renderAllForms() {
+      const list = document.getElementById('formsList');
+      if (forms.length === 0) {
+        list.innerHTML = '<p style="color: #666; padding: 20px;">No forms created yet</p>';
+        return;
+      }
+      
+      list.innerHTML = forms.map(f => {
+        const source = sources.find(s => s.id === f.sourceId);
+        const avg = calculateFormAverage(f);
+        const isDraft = !f.certified;
+        
+        // Proper exceedance check
+        let isCompliant = true;
+        if (f.didNotOperate) {
+          isCompliant = true; // Did not operate = compliant
+        } else if (f.formType === 'millSweep') {
+          // Only exceedance if Method 9 required AND avg > 10%
+          if (f.method9Required) {
+            isCompliant = avg === null || avg <= 10;
+          }
+        } else {
+          // Standard form: check Method 22 and Method 9
+          isCompliant = f.method22Visible === false || (avg !== null && avg <= 10);
+        }
+        
+        return `
+          <div class="form-item ${isDraft ? 'draft' : (!isCompliant ? 'exceedance' : '')}" onclick="openForm('${f.id}', ${!f.certified})">
+            <div class="form-item-info">
+              <strong>${source ? source.name : 'Unknown'}</strong>
+              <br><small>${formatDate(f.date)} at ${f.startTime || 'No time'}</small>
+              <br><small>Observer: ${f.observerName || 'Not entered'}</small>
+              ${(f.method22Visible === true || f.method9Required) && avg !== null ? `<br><small>6-Min Avg: ${avg}%</small>` : ''}
+              ${f.didNotOperate ? '<br><small style="font-style: italic; color: #856404;">Did not operate</small>' : ''}
+            </div>
+            <div>
+              ${isDraft ? '<span class="badge badge-warning">Draft</span>' : ''}
+              ${f.certified ? `<span class="badge ${isCompliant ? 'badge-success' : 'badge-danger'}">${isCompliant ? 'Compliant' : 'Exceedance'}</span>` : ''}
+              ${f.certified ? '<span class="badge badge-certified">Certified</span>' : ''}
+              ${f.archived ? '<span class="badge badge-archived">Archived</span>' : ''}
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    // Export PDF Functions
+    function renderExportTab() {
+      const sourcesList = document.getElementById('exportSourcesList');
+      const activeSources = sources.filter(s => !s.inactive);
+      
+      if (activeSources.length === 0) {
+        sourcesList.innerHTML = '<p style="color: #666;">No sources available</p>';
+        return;
+      }
+      
+      sourcesList.innerHTML = activeSources.map(s => `
+        <label style="display: block; padding: 8px; margin-bottom: 5px; border-radius: 4px; cursor: pointer; background: #f8f9fa;">
+          <input type="checkbox" class="export-source-checkbox" value="${s.id}" style="margin-right: 8px;">
+          ${s.name} (${s.emissionPointId}) - ${s.monitoringFrequency}
+        </label>
+      `).join('');
+      
+      // Set default date range (last 30 days)
+      const endDate = new Date();
+      const startDate = new Date();
+      startDate.setDate(startDate.getDate() - 30);
+      
+      document.getElementById('exportEndDate').valueAsDate = endDate;
+      document.getElementById('exportStartDate').valueAsDate = startDate;
+    }
+    
+    function toggleAllSources(checked) {
+      document.querySelectorAll('.export-source-checkbox').forEach(cb => {
+        cb.checked = checked;
+      });
+    }
+    
+    async function generatePDF() {
+      const statusDiv = document.getElementById('exportStatus');
+      
+      // Get selected sources
+      const selectedSourceIds = Array.from(document.querySelectorAll('.export-source-checkbox:checked'))
+        .map(cb => cb.value);
+      
+      if (selectedSourceIds.length === 0) {
+        statusDiv.innerHTML = '<div class="alert alert-warning">Please select at least one source</div>';
+        return;
+      }
+      
+      const startDate = document.getElementById('exportStartDate').value;
+      const endDate = document.getElementById('exportEndDate').value;
+      
+      if (!startDate || !endDate) {
+        statusDiv.innerHTML = '<div class="alert alert-warning">Please select both start and end dates</div>';
+        return;
+      }
+      
+      statusDiv.innerHTML = '<div class="alert alert-info">⏳ Generating report... This may take a moment.</div>';
+      
+      try {
+        // Generate PDF client-side using jsPDF
+        // Import jsPDF library if not already loaded
+        if (typeof window.jspdf === 'undefined') {
+          statusDiv.innerHTML = '<div class="alert alert-info">⏳ Loading PDF library...</div>';
+          const script = document.createElement('script');
+          script.src = 'https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js';
+          await new Promise((resolve, reject) => {
+            script.onload = resolve;
+            script.onerror = reject;
+            document.head.appendChild(script);
+          });
+          
+          // Also load autotable plugin
+          const autoTableScript = document.createElement('script');
+          autoTableScript.src = 'https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js';
+          await new Promise((resolve, reject) => {
+            autoTableScript.onload = resolve;
+            autoTableScript.onerror = reject;
+            document.head.appendChild(autoTableScript);
+          });
+        }
+        
+        statusDiv.innerHTML = '<div class="alert alert-info">⏳ Generating PDF... This may take a moment.</div>';
+        
+        // Filter forms - INCLUDE ARCHIVED
+        const exportForms = forms.filter(f => {
+          const formDate = new Date(f.date);
+          const start = new Date(startDate);
+          const end = new Date(endDate);
+          
+          return f.certified && // Only certified (not drafts)
+                 selectedSourceIds.includes(f.sourceId) &&
+                 formDate >= start && 
+                 formDate <= end;
+        }).sort((a, b) => new Date(a.date) - new Date(b.date));
+        
+        if (exportForms.length === 0) {
+          statusDiv.innerHTML = '<div class="alert alert-warning">No certified forms found for the selected criteria</div>';
+          return;
+        }
+        
+        // Generate PDF
+        const { jsPDF } = window.jspdf;
+        const doc = new jsPDF();
+        const pageWidth = doc.internal.pageSize.width;
+        const pageHeight = doc.internal.pageSize.height;
+        const margin = 20;
+        
+        // Helper to format dates
+        const formatDate = (dateStr) => {
+          const date = new Date(dateStr);
+          return date.toLocaleDateString('en-US');
+        };
+        
+        // Title Page
+        doc.setFontSize(20);
+        doc.setTextColor(30, 60, 114);
+        doc.text('NESHAP Subpart LLL', pageWidth / 2, 30, { align: 'center' });
+        
+        doc.setFontSize(16);
+        doc.text('Opacity Monitoring Observations Report', pageWidth / 2, 45, { align: 'center' });
+        
+        doc.setFontSize(12);
+        doc.setTextColor(0, 0, 0);
+        doc.text(`Report Period: ${formatDate(startDate)} to ${formatDate(endDate)}`, margin, 70);
+        doc.text(`Report Generated: ${new Date().toLocaleString()}`, margin, 80);
+        doc.text(`Total Observations: ${exportForms.length}`, margin, 90);
+        
+        // Calculate summary stats
+        const sourceSummary = {};
+        exportForms.forEach(form => {
+          const sourceId = form.sourceId;
+          if (!sourceSummary[sourceId]) {
+            sourceSummary[sourceId] = { total: 0, compliant: 0, exceedance: 0 };
+          }
+          sourceSummary[sourceId].total++;
+          
+          if (form.didNotOperate) {
+            sourceSummary[sourceId].compliant++;
+          } else if (form.method22Visible === false) {
+            sourceSummary[sourceId].compliant++;
+          } else if (form.method9Required && form.method9Readings) {
+            const avg = form.method9Readings.reduce((a, b) => a + b, 0) / form.method9Readings.length;
+            if (avg > 10) {
+              sourceSummary[sourceId].exceedance++;
+            } else {
+              sourceSummary[sourceId].compliant++;
+            }
+          } else {
+            sourceSummary[sourceId].compliant++;
+          }
+        });
+        
+        // Summary table
+        doc.setFontSize(14);
+        doc.setTextColor(30, 60, 114);
+        doc.text('Summary', margin, 110);
+        
+        const summaryData = [['Source', 'Total', 'Compliant', 'Exceedances']];
+        sources.filter(s => selectedSourceIds.includes(s.id)).forEach(source => {
+          if (sourceSummary[source.id]) {
+            const stats = sourceSummary[source.id];
+            summaryData.push([
+              `${source.name}\n(${source.emissionPointId})`,
+              stats.total.toString(),
+              stats.compliant.toString(),
+              stats.exceedance.toString()
+            ]);
+          }
+        });
+        
+        doc.autoTable({
+          startY: 120,
+          head: [summaryData[0]],
+          body: summaryData.slice(1),
+          theme: 'grid',
+          headStyles: { fillColor: [30, 60, 114], textColor: 255, fontSize: 10 },
+          styles: { fontSize: 9, cellPadding: 5 },
+          alternateRowStyles: { fillColor: [245, 245, 245] }
+        });
+        
+        // Each form on its own page - Form-style layout
+        exportForms.forEach((form, formIndex) => {
+          doc.addPage();
+          
+          const source = sources.find(s => s.id === form.sourceId);
+          let y = margin;
+          
+          // Header
+          doc.setFontSize(16);
+          doc.setTextColor(30, 60, 114);
+          doc.setFont(undefined, 'bold');
+          doc.text('NESHAP Subpart LLL - Opacity Observation Form', pageWidth / 2, y, { align: 'center' });
+          y += 10;
+          
+          doc.setFontSize(10);
+          doc.setTextColor(0, 0, 0);
+          doc.setFont(undefined, 'normal');
+          doc.text('40 CFR 63.1350(f)', pageWidth / 2, y, { align: 'center' });
+          y += 15;
+          
+          // Form number
+          doc.setFontSize(9);
+          doc.setTextColor(100, 100, 100);
+          doc.text(`Form ${formIndex + 1} of ${exportForms.length}`, pageWidth - margin, y, { align: 'right' });
+          y += 10;
+          
+          // Source Information Box
+          doc.setFillColor(227, 242, 253);
+          doc.rect(margin, y, pageWidth - 2 * margin, 30, 'F');
+          doc.setDrawColor(30, 60, 114);
+          doc.rect(margin, y, pageWidth - 2 * margin, 30);
+          
+          y += 7;
+          doc.setFontSize(11);
+          doc.setFont(undefined, 'bold');
+          doc.setTextColor(30, 60, 114);
+          doc.text('SOURCE INFORMATION', margin + 5, y);
+          
+          y += 7;
+          doc.setFontSize(10);
+          doc.setFont(undefined, 'normal');
+          doc.setTextColor(0, 0, 0);
+          doc.text(`Source Name: ${source.name}`, margin + 5, y);
+          y += 5;
+          doc.text(`Emission Point ID: ${source.emissionPointId}`, margin + 5, y);
+          y += 5;
+          doc.text(`Source Type: ${source.sourceType}`, margin + 5, y);
+          y += 10;
+          
+          // Observation Details Box
+          doc.setFillColor(245, 245, 245);
+          doc.rect(margin, y, pageWidth - 2 * margin, 30, 'F');
+          doc.setDrawColor(200, 200, 200);
+          doc.rect(margin, y, pageWidth - 2 * margin, 30);
+          
+          y += 7;
+          doc.setFont(undefined, 'bold');
+          doc.text('OBSERVATION DETAILS', margin + 5, y);
+          
+          y += 7;
+          doc.setFont(undefined, 'normal');
+          doc.text(`Date: ${formatDate(form.date)}`, margin + 5, y);
+          doc.text(`Time: ${form.startTime}`, pageWidth / 2, y);
+          y += 5;
+          doc.text(`Observer: ${form.observerName}`, margin + 5, y);
+          y += 5;
+          doc.text(`Title: ${form.observerTitle}`, margin + 5, y);
+          y += 10;
+          
+          // Did Not Operate Check
+          if (form.didNotOperate) {
+            doc.setFillColor(255, 243, 205);
+            doc.rect(margin, y, pageWidth - 2 * margin, 15, 'F');
+            doc.setDrawColor(255, 193, 7);
+            doc.rect(margin, y, pageWidth - 2 * margin, 15);
+            
+            y += 10;
+            doc.setFont(undefined, 'bold');
+            doc.text('☑ SOURCE DID NOT OPERATE DURING THIS MONITORING PERIOD', margin + 5, y);
+            y += 15;
+          } else {
+            // Meteorological Conditions
+            if (form.meteorological || form.initialMeteorologicalConditions) {
+              doc.setFont(undefined, 'bold');
+              doc.text('METEOROLOGICAL CONDITIONS', margin, y);
+              y += 7;
+              doc.setFont(undefined, 'normal');
+              
+              // Use appropriate field based on form type
+              const metConditions = form.formType === 'millSweep' 
+                ? form.initialMeteorologicalConditions 
+                : form.meteorological;
+              
+              if (metConditions) {
+                const splitMet = doc.splitTextToSize(metConditions, pageWidth - 2 * margin - 10);
+                doc.text(splitMet, margin + 5, y);
+                y += splitMet.length * 5;
+              } else {
+                doc.text('Not recorded', margin + 5, y);
+                y += 5;
+              }
+              y += 5;
+            }
+            
+            // Method 22 / Mill Sweep Results
+            if (form.formType === 'millSweep') {
+              doc.setFont(undefined, 'bold');
+              doc.text('METHOD 22 - MILL SWEEP / AIR SEPARATOR', margin, y);
+              y += 7;
+              doc.setFont(undefined, 'normal');
+              doc.text(`Initial 6-Minute Observation: ${form.initialMethod22Visible ? 'VISIBLE EMISSIONS' : 'NO VISIBLE EMISSIONS'}`, margin + 5, y);
+              y += 5;
+              
+              if (form.followUpRequired) {
+                doc.text(`24-Hour Follow-up: ${form.followUpMethod22Visible ? 'VISIBLE EMISSIONS' : 'NO VISIBLE EMISSIONS'}`, margin + 5, y);
+                y += 5;
+              }
+              
+              if (form.method9Required) {
+                y += 5;
+                doc.setFont(undefined, 'bold');
+                doc.text('METHOD 9 - OPACITY READINGS', margin, y);
+                y += 7;
+                
+                // Calculate average
+                const avg = form.method9Readings.reduce((a, b) => a + b, 0) / form.method9Readings.length;
+                const isExceedance = avg > 10;
+                
+                doc.setFont(undefined, 'normal');
+                doc.text('6-Minute Average Opacity:', margin + 5, y);
+                
+                doc.setFont(undefined, 'bold');
+                if (isExceedance) {
+                  doc.setTextColor(220, 53, 69);
+                  doc.text(`${avg.toFixed(1)}% - EXCEEDANCE`, margin + 60, y);
+                } else {
+                  doc.setTextColor(40, 167, 69);
+                  doc.text(`${avg.toFixed(1)}% - COMPLIANT`, margin + 60, y);
+                }
+                doc.setTextColor(0, 0, 0);
+                y += 7;
+                
+                // Show readings in grid
+                doc.setFont(undefined, 'normal');
+                doc.setFontSize(8);
+                const readingsPerRow = 20;
+                const rows = Math.ceil(form.method9Readings.length / readingsPerRow);
+                
+                for (let row = 0; row < rows; row++) {
+                  const rowReadings = form.method9Readings.slice(row * readingsPerRow, (row + 1) * readingsPerRow);
+                  doc.text(rowReadings.map(r => r.toString().padStart(2, ' ')).join(' '), margin + 5, y);
+                  y += 4;
+                }
+                y += 3;
+                doc.setFontSize(10);
+              }
+            } else {
+              // Standard Method 22
+              doc.setFont(undefined, 'bold');
+              doc.text('METHOD 22 - VISIBLE EMISSIONS (10 Minutes)', margin, y);
+              y += 7;
+              doc.setFont(undefined, 'normal');
+              doc.text(`Result: ${form.method22Visible ? 'VISIBLE EMISSIONS DETECTED' : 'NO VISIBLE EMISSIONS'}`, margin + 5, y);
+              y += 7;
+              
+              if (form.method22Visible) {
+                y += 3;
+                doc.setFont(undefined, 'bold');
+                doc.text('METHOD 9 - OPACITY READINGS', margin, y);
+                y += 7;
+                
+                if (form.method9Readings && form.method9Readings.length > 0) {
+                  const avg = form.method9Readings.reduce((a, b) => a + b, 0) / form.method9Readings.length;
+                  const isExceedance = avg > 10;
+                  
+                  doc.setFont(undefined, 'normal');
+                  doc.text('6-Minute Average Opacity:', margin + 5, y);
+                  
+                  doc.setFont(undefined, 'bold');
+                  if (isExceedance) {
+                    doc.setTextColor(220, 53, 69);
+                    doc.text(`${avg.toFixed(1)}% - EXCEEDANCE`, margin + 60, y);
+                  } else {
+                    doc.setTextColor(40, 167, 69);
+                    doc.text(`${avg.toFixed(1)}% - COMPLIANT`, margin + 60, y);
+                  }
+                  doc.setTextColor(0, 0, 0);
+                  y += 7;
+                  
+                  // Show readings
+                  doc.setFont(undefined, 'normal');
+                  doc.setFontSize(8);
+                  const readingsPerRow = 20;
+                  const rows = Math.ceil(form.method9Readings.length / readingsPerRow);
+                  
+                  for (let row = 0; row < rows; row++) {
+                    const rowReadings = form.method9Readings.slice(row * readingsPerRow, (row + 1) * readingsPerRow);
+                    doc.text(rowReadings.map(r => r.toString().padStart(2, ' ')).join(' '), margin + 5, y);
+                    y += 4;
+                  }
+                  y += 3;
+                  doc.setFontSize(10);
+                }
+              }
+            }
+            
+            // Corrective Actions
+            y += 5;
+            doc.setFont(undefined, 'bold');
+            doc.text('CORRECTIVE ACTIONS', margin, y);
+            y += 7;
+            doc.setFont(undefined, 'normal');
+            doc.text(`Actions Initiated: ${form.correctiveActionsInitiated ? 'YES' : 'NO'}`, margin + 5, y);
+            y += 7;
+            
+            if (form.correctiveComments) {
+              doc.text('Comments:', margin + 5, y);
+              y += 5;
+              const splitComments = doc.splitTextToSize(form.correctiveComments, pageWidth - 2 * margin - 10);
+              doc.text(splitComments, margin + 5, y);
+              y += splitComments.length * 5;
+            }
+          }
+          
+          // Certification Box
+          y = pageHeight - 40;
+          doc.setDrawColor(30, 60, 114);
+          doc.setLineWidth(0.5);
+          doc.rect(margin, y, pageWidth - 2 * margin, 25);
+          
+          y += 7;
+          doc.setFont(undefined, 'bold');
+          doc.setFontSize(9);
+          doc.text('CERTIFICATION', margin + 5, y);
+          y += 5;
+          doc.setFont(undefined, 'normal');
+          doc.setFontSize(8);
+          const certText = 'I certify that this observation was conducted in accordance with 40 CFR 63.1350(f) and that the information provided is true and accurate to the best of my knowledge.';
+          const splitCert = doc.splitTextToSize(certText, pageWidth - 2 * margin - 10);
+          doc.text(splitCert, margin + 5, y);
+          y += 10;
+          doc.text(`Certified by: ${form.observerName}, ${form.observerTitle}`, margin + 5, y);
+          doc.text(`Date: ${formatDate(form.certifiedDate)}`, pageWidth - margin - 40, y);
+          
+          // Footer
+          doc.setFontSize(7);
+          doc.setTextColor(128, 128, 128);
+          doc.text('40 CFR 63.1350(f) - NESHAP Subpart LLL', pageWidth / 2, pageHeight - 10, { align: 'center' });
+        });
+        
+        // Save PDF
+        doc.save(`NESHAP_LLL_Observations_${startDate}_to_${endDate}.pdf`);
+        
+        statusDiv.innerHTML = `<div class="alert alert-success">✅ PDF generated successfully! (${exportForms.length} forms included)</div>`;
+      } catch (error) {
+        console.error('PDF generation error:', error);
+        statusDiv.innerHTML = `<div class="alert alert-danger">❌ Error: ${error.message || 'PDF generation failed. Please check the console for details.'}</div>`;
+      }
+    }
+
+    // Monitoring Plan Functions
+    let monitoringPlans = [];
+    
+    async function loadMonitoringPlans() {
+      try {
+        const { data, error } = await supabaseClient
+          .from('monitoring_plans')
+          .select('*')
+          .eq('user_id', currentUser.id)
+          .order('uploaded_at', { ascending: false });
+        
+        if (error) throw error;
+        
+        monitoringPlans = data || [];
+        renderMonitoringPlans();
+      } catch (error) {
+        console.error('Error loading monitoring plans:', error);
+      }
+    }
+    
+    function renderMonitoringPlans() {
+      const currentPlan = monitoringPlans.find(p => p.is_current);
+      const currentPlanDisplay = document.getElementById('currentPlanDisplay');
+      const historyList = document.getElementById('planHistoryList');
+      
+      // Display current plan
+      if (currentPlan) {
+        currentPlanDisplay.innerHTML = `
+          <div class="info-box" style="background: #e3f2fd; border-left: 4px solid #1e3c72;">
+            <div style="display: flex; justify-content: space-between; align-items: center;">
+              <div>
+                <h4 style="margin: 0 0 10px 0; color: #1e3c72;">📄 ${currentPlan.filename}</h4>
+                <p style="margin: 5px 0; color: #666; font-size: 14px;">
+                  <strong>Uploaded:</strong> ${new Date(currentPlan.uploaded_at).toLocaleString()}<br>
+                  <strong>Size:</strong> ${(currentPlan.file_size / 1024).toFixed(1)} KB
+                </p>
+                ${currentPlan.version_notes ? `<p style="margin: 5px 0; color: #666; font-size: 14px;"><strong>Notes:</strong> ${currentPlan.version_notes}</p>` : ''}
+              </div>
+              <div style="display: flex; gap: 10px;">
+                <button class="btn btn-primary" onclick="viewMonitoringPlan('${currentPlan.file_url}')">
+                  👁️ View Plan
+                </button>
+                <button class="btn btn-secondary" onclick="downloadMonitoringPlan('${currentPlan.file_url}', '${currentPlan.filename}')">
+                  ⬇️ Download
+                </button>
+              </div>
+            </div>
+          </div>
+        `;
+      } else {
+        currentPlanDisplay.innerHTML = `
+          <div class="alert alert-warning">
+            <strong>No monitoring plan uploaded yet.</strong> Use the upload section below to add your facility's LLL Monitoring Plan.
+          </div>
+        `;
+      }
+      
+      // Display history
+      const historicalPlans = monitoringPlans.filter(p => !p.is_current);
+      if (historicalPlans.length > 0) {
+        historyList.innerHTML = historicalPlans.map(plan => `
+          <div class="form-item" style="cursor: default;">
+            <div class="form-item-info">
+              <div class="form-item-source">📄 ${plan.filename}</div>
+              <div class="form-item-date">
+                Uploaded: ${new Date(plan.uploaded_at).toLocaleString()} • 
+                ${(plan.file_size / 1024).toFixed(1)} KB
+                ${plan.version_notes ? `<br><em>${plan.version_notes}</em>` : ''}
+              </div>
+            </div>
+            <div style="display: flex; gap: 5px;">
+              <button class="btn btn-small btn-secondary" onclick="viewMonitoringPlan('${plan.file_url}')">View</button>
+              <button class="btn btn-small btn-secondary" onclick="downloadMonitoringPlan('${plan.file_url}', '${plan.filename}')">Download</button>
+              <button class="btn btn-small btn-success" onclick="restoreMonitoringPlan('${plan.id}')">Restore</button>
+            </div>
+          </div>
+        `).join('');
+      } else if (currentPlan) {
+        historyList.innerHTML = '<p style="color: #666;">No previous versions</p>';
+      } else {
+        historyList.innerHTML = '';
+      }
+    }
+    
+    async function handleMonitoringPlanUpload(event) {
+      const file = event.target.files[0];
+      const uploadStatus = document.getElementById('uploadStatus');
+      
+      if (!file) return;
+      
+      // Validate PDF
+      if (file.type !== 'application/pdf') {
+        uploadStatus.innerHTML = '<div class="alert alert-danger">Please select a PDF file</div>';
+        return;
+      }
+      
+      // Max 10MB
+      if (file.size > 10 * 1024 * 1024) {
+        uploadStatus.innerHTML = '<div class="alert alert-danger">File size must be less than 10MB</div>';
+        return;
+      }
+      
+      uploadStatus.innerHTML = '<div class="alert alert-info">⏳ Uploading...</div>';
+      
+      try {
+        // Upload to Supabase Storage
+        const fileExt = file.name.split('.').pop();
+        const fileName = `${currentUser.id}/${Date.now()}.${fileExt}`;
+        
+        const { data: uploadData, error: uploadError } = await supabaseClient.storage
+          .from('monitoring-plans')
+          .upload(fileName, file);
+        
+        if (uploadError) throw uploadError;
+        
+        // Get public URL
+        const { data: urlData } = supabaseClient.storage
+          .from('monitoring-plans')
+          .getPublicUrl(fileName);
+        
+        // Mark all existing plans as not current
+        await supabaseClient
+          .from('monitoring_plans')
+          .update({ is_current: false })
+          .eq('user_id', currentUser.id)
+          .eq('is_current', true);
+        
+        // Save plan metadata
+        const { error: dbError } = await supabaseClient
+          .from('monitoring_plans')
+          .insert({
+            user_id: currentUser.id,
+            filename: file.name,
+            file_url: urlData.publicUrl,
+            file_size: file.size,
+            is_current: true
+          });
+        
+        if (dbError) throw dbError;
+        
+        uploadStatus.innerHTML = '<div class="alert alert-success">✅ Monitoring plan uploaded successfully!</div>';
+        
+        // Reset file input
+        event.target.value = '';
+        
+        // Reload plans
+        await loadMonitoringPlans();
+        
+      } catch (error) {
+        console.error('Upload error:', error);
+        uploadStatus.innerHTML = `<div class="alert alert-danger">❌ Upload failed: ${error.message}</div>`;
+      }
+    }
+    
+    function viewMonitoringPlan(fileUrl) {
+      window.open(fileUrl, '_blank');
+    }
+    
+    async function downloadMonitoringPlan(fileUrl, filename) {
+      try {
+        const response = await fetch(fileUrl);
+        const blob = await response.blob();
+        const url = window.URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        window.URL.revokeObjectURL(url);
+        document.body.removeChild(a);
+      } catch (error) {
+        console.error('Download error:', error);
+        alert('Failed to download file');
+      }
+    }
+    
+    async function restoreMonitoringPlan(planId) {
+      if (!confirm('Set this as the current monitoring plan? The current plan will be moved to history.')) {
+        return;
+      }
+      
+      try {
+        // Mark all as not current
+        await supabaseClient
+          .from('monitoring_plans')
+          .update({ is_current: false })
+          .eq('user_id', currentUser.id);
+        
+        // Mark selected as current
+        const { error } = await supabaseClient
+          .from('monitoring_plans')
+          .update({ is_current: true })
+          .eq('id', planId);
+        
+        if (error) throw error;
+        
+        await loadMonitoringPlans();
+      } catch (error) {
+        console.error('Restore error:', error);
+        alert('Failed to restore plan');
+      }
+    }
+
+    // Initialize authentication
+    checkAuth();
+    
+    // Listen for auth state changes
+    supabaseClient.auth.onAuthStateChange((event, session) => {
+      if (event === 'SIGNED_IN') {
+        currentUser = session.user;
+        showMainApp();
+      } else if (event === 'SIGNED_OUT') {
+        currentUser = null;
+        showLoginScreen();
+      }
+    });
+  </script>
+</body>
+</html>
